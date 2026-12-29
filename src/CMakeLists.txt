@@ -8,6 +8,7 @@ add_executable(ch552e_dev)
 target_sources(ch552e_dev PRIVATE
     main.c
     setup_fifo.c
+    usb_descriptors.c
 )
 
 target_link_libraries(ch552e_dev PRIVATE 
