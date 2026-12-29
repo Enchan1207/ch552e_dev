@@ -1,0 +1,66 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SDCC_VERSION: 4.6.0
+      SDCC_SHA256: f6b929c62ed3082a26087885e0f1f9bf41878602ef1f57e40b11b4a01bf4f366
+      SDCC_URL: https://downloads.sourceforge.net/project/sdcc/sdcc-linux-amd64/4.6.0/sdcc-4.6.0-amd64-unknown-linux2.5.tar.bz2
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up toolchain path
+        shell: bash
+        run: |
+          echo "SDCC_DIR=$RUNNER_TEMP/sdcc" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/sdcc/bin" >> "$GITHUB_PATH"
+
+      - name: Cache SDCC
+        id: sdcc-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/sdcc
+          key: sdcc-ubuntu-24.04-${{ runner.arch }}-${{ env.SDCC_VERSION }}-${{ env.SDCC_SHA256 }}
+
+      - name: Download SDCC
+        if: steps.sdcc-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/sdcc.tar.bz2"
+          curl --fail --location --retry 3 --output "$archive" "$SDCC_URL"
+          printf '%s  %s\n' "$SDCC_SHA256" "$archive" | sha256sum --check --strict
+          mkdir -p "$SDCC_DIR"
+          tar -xjf "$archive" --strip-components=1 -C "$SDCC_DIR"
+
+      - name: Check tools
+        shell: bash
+        run: |
+          sdcc --version
+          cmake --version
+          ninja --version
+
+      - name: Configure
+        run: cmake --preset target
+
+      - name: Build
+        run: cmake --build --preset target
+
+      - name: Report memory usage
+        shell: bash
+        run: |
+          {
+            printf '## Memory usage\n\n```text\n'
+            cat build/target/src/ch552e_dev.mem
+            printf '\n```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
