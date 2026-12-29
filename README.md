@@ -7,6 +7,8 @@ CH552Eの色々なペリフェラルで遊ぶ
 ## Requirements
 
 - [SDCC](https://sdcc.sourceforge.net/)
+- CMake 3.21以降
+- Ninja
 - プログラマ (ローカルでは [wchisp](https://github.com/ch32-rs/wchisp) を利用)
 
 ## Usage
