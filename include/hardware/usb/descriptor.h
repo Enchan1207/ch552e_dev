@@ -20,6 +20,15 @@
 /** エンドポイントディスクリプタ */
 #define USB_DESCRIPTOR_TYPE_ENDPOINT 0x05
 
+/** インタフェース関連付けディスクリプタ */
+#define USB_DESCRIPTOR_TYPE_INTERFACE_ASSOCIATION 0x0B
+
+// MARK: IADを使用するデバイスのクラスコード
+
+#define USB_DEVICE_CLASS_MISCELLANEOUS 0xEF
+#define USB_DEVICE_SUBCLASS_COMMON 0x02
+#define USB_DEVICE_PROTOCOL_IAD 0x01
+
 // MARK: bEndpointAddress
 
 /** エンドポイントディスクリプタ: アドレスmask */
@@ -126,6 +135,24 @@ typedef struct usb_configuration_descriptor_t {
     uint8_t bmAttributes;
     uint8_t bMaxPower;
 } usb_configuration_descriptor_t;
+
+/** インタフェース関連付けディスクリプタ (IAD) */
+typedef struct usb_interface_association_descriptor_t {
+    /** @note 0x08 固定 */
+    uint8_t bLength;
+
+    /** @note USB_DESCRIPTOR_TYPE_INTERFACE_ASSOCIATION */
+    uint8_t bDescriptorType;
+
+    uint8_t bFirstInterface;
+    uint8_t bInterfaceCount;
+
+    uint8_t bFunctionClass;
+    uint8_t bFunctionSubClass;
+    uint8_t bFunctionProtocol;
+
+    uint8_t iFunction;
+} usb_interface_association_descriptor_t;
 
 /** インタフェースディスクリプタ */
 typedef struct usb_interface_descriptor_t {
