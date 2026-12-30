@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "../data_endpoints.h"
 
 void usb_ep0_handle_in(void) {
     switch (usb_ep0_ctx.state) {
@@ -58,6 +59,7 @@ void usb_ep0_handle_in(void) {
         case USB_STATE_WAIT_SET_CONFIGURATION:
             usb_ep0_ctx.state = USB_STATE_IDLE;
             usb_ep0_ctx.configuration = usb_ep0_ctx.configuration_pending.configuration_candidate;
+            usb_data_endpoints_set_configuration(usb_ep0_ctx.configuration);
 
             UEP0_T_LEN = 0;
             UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;

@@ -9,7 +9,8 @@
 #define USB_SETUP_FIFO_SIZE 8
 #endif
 
-#define USB_SETUP_FIFO_ADDRESS 0x0040
+// EP0〜EP2のDMA領域 (0x0000〜0x00FF) とUART1の既定バッファの後。
+#define USB_SETUP_FIFO_ADDRESS 0x0140
 
 #if (USB_SETUP_FIFO_SIZE & (USB_SETUP_FIFO_SIZE - 1)) != 0
 #error "USB_SETUP_FIFO_SIZE must be a power of 2"
