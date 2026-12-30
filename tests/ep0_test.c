@@ -16,6 +16,8 @@ static usb_control_response_t response;
 static uint8_t response_length;
 static bool accept_out;
 static unsigned setups, outs, completed, aborted, logged;
+static unsigned configuration_changes, aborts_at_configuration;
+static uint8_t last_configuration;
 static uint8_t candidate, committed;
 static usb_setup_packet_t last_setup;
 
@@ -59,6 +61,11 @@ bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t* packet) {
 void usb_endpoints_reset(void) {}
 void usb_endpoints_configure(void) {}
 void usb_endpoint_handle_transfer(uint8_t status) { (void)status; }
+void usb_configuration_changed(uint8_t configuration) {
+    configuration_changes++;
+    last_configuration = configuration;
+    aborts_at_configuration = aborted;
+}
 
 static void reset_fixture(void) {
     usb_ep0_reset();
@@ -67,6 +74,7 @@ static void reset_fixture(void) {
     response_length = 0;
     accept_out = true;
     setups = outs = completed = aborted = logged = 0;
+    configuration_changes = aborts_at_configuration = 0;
     candidate = committed = 0;
     P1_4 = UIF_BUS_RST = UIF_TRANSFER = UIF_SUSPEND = 0;
 }
@@ -106,7 +114,7 @@ static void test_status_and_dispatch(void) {
     setup(0x41, 0x91, 0x1234, 0x5678, 0);
     assert(setups == 1 && logged == 1 && completed == 0);
     assert(last_setup.wValue == 0x1234 && last_setup.wIndex == 0x5678);
-    assert_response(UEP_R_RES_NAK, UEP_T_RES_ACK, 0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
     assert(UEP0_CTRL & bUEP_T_TOG);
     transfer(UIS_TOKEN_IN | bUIS_IS_NAK, 0);
     assert(completed == 0);
@@ -140,7 +148,7 @@ static void test_in_data(void) {
         response_length = cases[i].available;
         setup(0xC0, 0x92, 0, 0, cases[i].requested);
         assert(last_setup.wLength == cases[i].requested);
-        assert_response(UEP_R_RES_NAK, UEP_T_RES_ACK, cases[i].sent);
+        assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, cases[i].sent);
         assert(UEP0_CTRL & bUEP_T_TOG);
         for (uint8_t j = 0; j < cases[i].sent; j++) {
             assert(ep0_buffer[j] == j);
@@ -148,7 +156,7 @@ static void test_in_data(void) {
         in();
         assert(completed == 0);
         if (cases[i].zlp) {
-            assert_response(UEP_R_RES_NAK, UEP_T_RES_ACK, 0);
+            assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
             assert(!(UEP0_CTRL & bUEP_T_TOG));
             in();
         }
@@ -177,9 +185,9 @@ static void test_out_data(void) {
     assert(outs == 0);
     out(7);
     assert(outs == 1 && completed == 0 && committed == 0);
-    assert_response(UEP_R_RES_NAK, UEP_T_RES_ACK, 0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
     assert(UEP0_CTRL & bUEP_T_TOG);
-    out(7); // Status待ちの再送でフックを再実行しない。
+    transfer(UIS_TOKEN_OUT, 7); // DATA同期不一致の再送でフックを再実行しない。
     assert(outs == 1);
     in();
     assert(completed == 1 && committed == 0x55 && aborted == 0);
@@ -272,6 +280,7 @@ static void test_abort_and_recovery(void) {
         USB_INT_ST = UIS_TOKEN_IN;
         __isr_INT_NO_USB();
         assert(aborted == 1 && completed == 0 && committed == 0);
+        assert(configuration_changes == 1 && last_configuration == 0 && aborts_at_configuration == 1);
         assert(UIF_BUS_RST == 0 && UIF_TRANSFER == 0);
         usb_ep0_reset();
         assert(aborted == 1);
@@ -319,8 +328,10 @@ static void test_standard_requests(void) {
 
     setup(0x00, 0x09, 1, 0, 0);
     assert(usb_device_get_configuration() == 0);
+    assert(configuration_changes == 0);
     in();
     assert(usb_device_get_configuration() == 1);
+    assert(configuration_changes == 1 && last_configuration == 1);
 
     setup(0x80, 0x06, 0x0100, 0, 18);
     assert(UEP0_T_LEN == 18 && ep0_buffer[1] == USB_DESCRIPTOR_TYPE_DEVICE);
@@ -347,6 +358,51 @@ static void test_standard_requests(void) {
     assert(setups == 0 && completed == 0 && aborted == 0);
 }
 
+static void test_last_data_ack_loss(void) {
+    const struct { uint8_t available; uint16_t requested; bool acknowledge_data; } cases[] = {
+        {7, 7, false}, {64, 64, false}, {64, 65, true},
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        reset_fixture();
+        response = USB_CONTROL_IN;
+        response_length = cases[i].available;
+        setup(0xA1, 0x92, 0, 0, cases[i].requested);
+        if (cases[i].acknowledge_data) { in(); }
+        // 最終データ/ZLPのACKが届かず、IN完了割り込みなしでStatus OUTが来る。
+        out(0);
+        assert(completed == 1 && aborted == 0);
+        assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+    }
+
+    reset_fixture();
+    setup(0x80, 0x06, 0x0100, 0, 18);
+    out(0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+    setup(0x80, 0x06, 0x0200, 0, 255);
+    in(); // 次の11バイトを準備し、そのACKは届かない。
+    out(0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+
+    reset_fixture();
+    response = USB_CONTROL_OUT;
+    response_length = 7;
+    setup(0x21, 0x93, 0, 0, 7);
+    out(7);
+    // OUTのACKが失われた場合はDATA1を再送する。受信側はDATA0を期待し、ACKして捨てる。
+    assert((UEP0_CTRL & MASK_UEP_R_RES) == UEP_R_RES_ACK);
+    assert(!(UEP0_CTRL & bUEP_R_TOG));
+    transfer(UIS_TOKEN_OUT, 7);
+    assert(outs == 1 && completed == 0 && aborted == 0);
+    in();
+    assert(completed == 1);
+
+    setup(0x21, 0x93, 0, 0, 7);
+    out(7);
+    out(1); // 同期した新しいDATA0は要求長超過なので拒否する。
+    assert_stall();
+    assert(aborted == 1 && completed == 1);
+}
+
 int main(void) {
     _Static_assert(sizeof(usb_setup_packet_t) == 8, "SETUP must be 8 bytes");
     test_status_and_dispatch();
@@ -355,6 +411,7 @@ int main(void) {
     test_rejections();
     test_abort_and_recovery();
     test_standard_requests();
+    test_last_data_ack_loss();
     puts("EP0 control transfer tests passed");
     return 0;
 }

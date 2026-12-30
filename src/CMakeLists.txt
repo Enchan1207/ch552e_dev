@@ -10,7 +10,7 @@ target_sources(ch552e_dev PRIVATE
     setup_fifo.c
     usb_descriptors.c
     usb_endpoints.c
-    usb_control.c
+    usb_cdc.c
 )
 
 target_link_libraries(ch552e_dev PRIVATE 

@@ -86,6 +86,18 @@ extern void usb_configure_endpoints(void);
 extern usb_endpoint_config_ptr usb_get_endpoint_config(uint8_t address);
 
 /**
+ * @brief Configuration確定・解除・バスリセット時の状態通知フック
+ * @note
+ *  ユーザプログラムで実装してください。初期化時とバスリセット時は0、
+ *  SET_CONFIGURATIONのStatus完了後は確定した値を渡します。
+ *  同じConfigurationを設定し直した場合も呼びます。EP1-4の再構成・無効化後に
+ *  呼ばれるため、アプリ側のクラス状態と送信予約をここで初期化してください。
+ *  バスリセットでは進行中のEP0要求の中断通知を先に行います。
+ *  初期化時を除きUSB ISR内で呼ばれます。待機やUSB APIへの再入は行わないでください。
+ */
+extern void usb_configuration_changed(uint8_t configuration);
+
+/**
  * @brief クラス・ベンダー要求のSETUPを処理するフック
  * @note
  *  ユーザプログラムで実装してください。未対応の要求はUSB_CONTROL_STALLを返します。

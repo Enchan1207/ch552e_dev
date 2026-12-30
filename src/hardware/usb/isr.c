@@ -8,8 +8,8 @@
 
 ISR(INT_NO_USB) {
     if (UIF_BUS_RST) {
-        usb_device_reset();
         usb_ep0_reset();
+        usb_device_reset();
         UIF_TRANSFER = 0;
         UIF_BUS_RST = 0;
     }

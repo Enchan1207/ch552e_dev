@@ -19,7 +19,7 @@ bool usb_ep0_setup_control(usb_setup_packet_ptr packet) {
             }
             usb_ep0_ctx.state = USB_STATE_CONTROL_STATUS_IN;
             UEP0_T_LEN = 0;
-            UEP0_CTRL = bUEP_T_TOG | bUEP_R_TOG | UEP_R_RES_NAK | UEP_T_RES_ACK;
+            UEP0_CTRL = bUEP_T_TOG | bUEP_R_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             return true;
 
         case USB_CONTROL_IN:
@@ -31,7 +31,7 @@ bool usb_ep0_setup_control(usb_setup_packet_ptr packet) {
                                             packet->wLength > length;
             usb_ep0_ctx.state = USB_STATE_SEND_CONTROL_DATA;
             UEP0_T_LEN = min(length, packet->wLength);
-            UEP0_CTRL = bUEP_T_TOG | bUEP_R_TOG | UEP_R_RES_NAK | UEP_T_RES_ACK;
+            UEP0_CTRL = bUEP_T_TOG | bUEP_R_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             return true;
 
         case USB_CONTROL_OUT:
