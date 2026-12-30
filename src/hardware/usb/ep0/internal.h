@@ -85,9 +85,6 @@ typedef struct {
         } config_stream;
     };
 
-    /** 現在選択されているコンフィギュレーション */
-    uint8_t configuration;
-
 } usb_ep0_ctx_t;
 
 /** SETUPパケット */

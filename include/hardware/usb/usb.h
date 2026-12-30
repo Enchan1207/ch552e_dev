@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "descriptor.h"
+#include "endpoint.h"
 #include "hooks.h"
 #include "usb_setup_fifo.h"
 

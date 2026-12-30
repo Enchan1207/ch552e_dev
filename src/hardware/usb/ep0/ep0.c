@@ -19,11 +19,9 @@ void usb_ep0_init(void) {
 
 void usb_ep0_reset(void) {
     usb_ep0_ctx.state = USB_STATE_INIT;
-    usb_ep0_ctx.configuration = 0x00;
 
     UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
     UEP0_T_LEN = 0x00;
-    USB_DEV_AD = 0x00;
 }
 
 static void copy_setup_packet(usb_setup_packet_t* _dest, const __xdata void* _src) {

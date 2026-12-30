@@ -3,26 +3,27 @@
 #include <stdint.h>
 
 #include "ep0/ep0.h"
+#include "device.h"
+#include "endpoint.h"
 
 ISR(INT_NO_USB) {
+    if (UIF_BUS_RST) {
+        usb_device_reset();
+        usb_ep0_reset();
+        UIF_TRANSFER = 0;
+        UIF_BUS_RST = 0;
+    }
+
     if (UIF_TRANSFER) {
         uint8_t status = USB_INT_ST;
 
-        uint8_t endpoint = status & MASK_UIS_ENDP;
-        uint8_t token = status & MASK_UIS_TOKEN;
-
-        if (endpoint == 0) {
-            usb_ep0_handle_packet(token);
+        if ((status & MASK_UIS_ENDP) == 0) {
+            usb_ep0_handle_packet(status & MASK_UIS_TOKEN);
+        } else {
+            usb_endpoint_handle_transfer(status);
         }
 
-        // TODO: EP1-4のパケットを処理する
-
         UIF_TRANSFER = 0;
-    }
-
-    if (UIF_BUS_RST) {
-        usb_ep0_reset();
-        UIF_BUS_RST = 0;
     }
 
     if (UIF_SUSPEND) {

@@ -5,6 +5,8 @@ add_library(usb)
 target_sources(usb PRIVATE
     usb.c
     isr.c
+    device.c
+    endpoint.c
 
     ep0/ep0.c
     ep0/setup.c

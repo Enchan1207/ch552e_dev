@@ -2,6 +2,7 @@
 
 #include "hardware/usb/cdc.h"
 #include "hardware/usb/hooks.h"
+#include "usb_endpoints.h"
 
 #define USB_TEST_VENDOR_ID 0x1209
 #define USB_TEST_PRODUCT_ID 0x0001
@@ -106,13 +107,13 @@ static const __code usb_cdc_union_descriptor_t cdc_union = {
     .bSubordinateInterface0 = CDC_DATA_INTERFACE,
 };
 
-// EP1/EP2の初期化と転送処理は後続で実装する。
+// DMA・転送構成と最大パケット長を共有する。
 static const __code usb_endpoint_descriptor_t cdc_notification_endpoint = {
     .bLength = sizeof(usb_endpoint_descriptor_t),
     .bDescriptorType = USB_DESCRIPTOR_TYPE_ENDPOINT,
     .bEndpointAddress = USB_ENDPOINT_DIRECTION_IN | 1,
     .bmAttributes = USB_ENDPOINT_DESCRIPTOR_ATTRIBUTE_INTERRUPT,
-    .wMaxPacketSize = 16,
+    .wMaxPacketSize = CDC_NOTIFICATION_MAX_PACKET_SIZE,
     .bInterval = 16,  // Full-Speedで16ms。
 };
 
@@ -133,7 +134,7 @@ static const __code usb_endpoint_descriptor_t cdc_data_out_endpoint = {
     .bDescriptorType = USB_DESCRIPTOR_TYPE_ENDPOINT,
     .bEndpointAddress = USB_ENDPOINT_DIRECTION_OUT | 2,
     .bmAttributes = USB_ENDPOINT_DESCRIPTOR_ATTRIBUTE_BULK,
-    .wMaxPacketSize = 64,
+    .wMaxPacketSize = CDC_DATA_MAX_PACKET_SIZE,
     .bInterval = 0,
 };
 
@@ -142,7 +143,7 @@ static const __code usb_endpoint_descriptor_t cdc_data_in_endpoint = {
     .bDescriptorType = USB_DESCRIPTOR_TYPE_ENDPOINT,
     .bEndpointAddress = USB_ENDPOINT_DIRECTION_IN | 2,
     .bmAttributes = USB_ENDPOINT_DESCRIPTOR_ATTRIBUTE_BULK,
-    .wMaxPacketSize = 64,
+    .wMaxPacketSize = CDC_DATA_MAX_PACKET_SIZE,
     .bInterval = 0,
 };
 
