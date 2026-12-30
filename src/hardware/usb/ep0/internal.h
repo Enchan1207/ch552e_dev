@@ -4,6 +4,7 @@
 #include <ch552e/io.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <hardware/usb/control.h>
 
 // MARK: - macros
 
@@ -37,6 +38,18 @@ typedef enum {
     /** コンフィギュレーションディスクリプタの終端ZLP送信中 */
     USB_STATE_SEND_CONFIGURATION_ZLP,
 
+    /** フックの応答データを送信中 */
+    USB_STATE_SEND_CONTROL_DATA,
+
+    /** フックの応答データの終端ZLPを送信中 */
+    USB_STATE_SEND_CONTROL_ZLP,
+
+    /** フックへ渡すOUTデータを受信待ち */
+    USB_STATE_RECEIVE_CONTROL_DATA,
+
+    /** フックの要求に対するStatus INを送信中 */
+    USB_STATE_CONTROL_STATUS_IN,
+
     /** StatusステージでOUTを待機中 */
     USB_STATE_WAIT_STATUS_OUT,
 
@@ -49,7 +62,15 @@ typedef struct {
     /** EP0の状態 */
     usb_ep0_state state;
 
+    /** フックが受理した要求の完了・中断通知が未実行 */
+    bool control_active;
+
     union {
+        struct {
+            uint8_t length;
+            bool needs_zlp;
+        } control;
+
         struct {
             /** デバイスアドレス候補 */
             uint8_t address_candidate;
@@ -87,31 +108,6 @@ typedef struct {
 
 } usb_ep0_ctx_t;
 
-/** SETUPパケット */
-typedef struct {
-    uint8_t bmRequestType;
-    uint8_t bRequest;
-    union {
-        uint16_t raw;
-
-        struct {
-            uint8_t l;
-            uint8_t h;
-        };
-    } wValue;
-
-    uint16_t wIndex;
-
-    union {
-        uint16_t raw;
-
-        struct {
-            uint8_t l;
-            uint8_t h;
-        };
-    } wLength;
-} usb_setup_packet_t;
-
 /** SETUPパケットのポインタ */
 typedef const usb_setup_packet_t __idata* usb_setup_packet_ptr;
 
@@ -121,7 +117,7 @@ typedef const usb_setup_packet_t __idata* usb_setup_packet_ptr;
 #define USB_EP0_BUFFER_ADDRESS 0x0000
 
 /** EP0のDMAバッファ長 */
-#define USB_EP0_BUFFER_SIZE 64
+#define USB_EP0_BUFFER_SIZE USB_CONTROL_MAX_DATA_SIZE
 
 extern __xdata __at(USB_EP0_BUFFER_ADDRESS)
 /** xRAM上のEP0のバッファ */
@@ -133,11 +129,13 @@ extern __idata usb_ep0_ctx_t usb_ep0_ctx;
 // MARK: - functions
 
 /** EP0をSTALL状態にする */
-inline void usb_ep0_stall(void) {
-    UEP0_T_LEN = 0x00;
-    UEP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
-    P1_4 = 1;
-}
+void usb_ep0_stall(void);
+
+/** 受理したフック要求があれば一度だけ完了・中断を通知する。 */
+void usb_ep0_finish_control(bool success);
+
+/** クラス・ベンダー要求の応答方法を検証して転送を開始する。 */
+bool usb_ep0_setup_control(usb_setup_packet_ptr packet);
 
 /**
  * @brief SETUPを処理する

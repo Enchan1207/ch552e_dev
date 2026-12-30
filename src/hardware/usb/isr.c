@@ -18,7 +18,7 @@ ISR(INT_NO_USB) {
         uint8_t status = USB_INT_ST;
 
         if ((status & MASK_UIS_ENDP) == 0) {
-            usb_ep0_handle_packet(status & MASK_UIS_TOKEN);
+            usb_ep0_handle_packet(status);
         } else {
             usb_endpoint_handle_transfer(status);
         }

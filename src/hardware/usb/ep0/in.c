@@ -18,6 +18,27 @@ void usb_ep0_handle_in(void) {
             UEP0_CTRL = bUEP_R_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
             return;
 
+        case USB_STATE_SEND_CONTROL_DATA:
+            if (usb_ep0_ctx.control.needs_zlp) {
+                usb_ep0_ctx.state = USB_STATE_SEND_CONTROL_ZLP;
+                UEP0_T_LEN = 0;
+                UEP0_CTRL = bUEP_R_TOG | UEP_R_RES_NAK | UEP_T_RES_ACK;
+                return;
+            }
+            /* fall through */
+        case USB_STATE_SEND_CONTROL_ZLP:
+            usb_ep0_ctx.state = USB_STATE_WAIT_STATUS_OUT;
+            UEP0_T_LEN = 0;
+            UEP0_CTRL = bUEP_R_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
+            return;
+
+        case USB_STATE_CONTROL_STATUS_IN:
+            usb_ep0_ctx.state = USB_STATE_IDLE;
+            UEP0_T_LEN = 0;
+            UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+            usb_ep0_finish_control(true);
+            return;
+
         case USB_STATE_SEND_CONFIGURATION_DESCRIPTOR:
             // wLengthに達したら、最後のパケットが64バイトでもデータステージを終了する。
             if (usb_ep0_ctx.config_stream.request_remaining == 0) {
