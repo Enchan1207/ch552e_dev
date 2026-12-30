@@ -37,10 +37,28 @@ Configuration全体は75バイトで、IADにより制御用Interface 0とデー
 | `0x02` | Bulk OUT（ホストからのデータ） | 64バイト |
 | `0x82` | Bulk IN（ホストへのデータ） | 64バイト |
 
-現段階ではディスクリプタの構成とEP0での取得に対応しています。
+現段階ではディスクリプタの構成とEP0での取得、EP1/EP2の初期化・転送APIに対応しています。
 ACMの`bmCapabilities=0x02`で宣言しているLine Coding・Control Line Stateの要求と
-`SERIAL_STATE`通知、EP1/EP2の初期化・転送処理、UARTとの中継は後続で実装します。
+`SERIAL_STATE`通知、UARTとの中継は後続で実装します。
 シリアルポートとしての利用にはこれらの実装が必要です。現在のUART1は引き続きログ出力に使用します。
+
+EP0にはクラス・ベンダー要求用のフックを用意しています。
+データなし要求と、1パケット（最大64バイト）のデータIN/OUTに対応します。
+現在のアプリ実装は未対応要求としてSTALLを返します。
+フックの責務と完了・中断の扱いは[制御転送の設計](docs/usb-control.md)を参照してください。
+
+## ホストテスト
+
+ClangまたはGCCとCMake、Ninjaを使い、USBレジスタを変数に置き換えて
+EP0の転送処理を検証します。SDCCによる実機向けビルドとは別に実行します。
+
+```sh
+cmake -S tests -B build/host-tests -G Ninja
+cmake --build build/host-tests
+ctest --test-dir build/host-tests --output-on-failure
+```
+
+実機のUSBタイミングやホストOSとの接続は、このテストの検証対象に含みません。
 
 ## License
 

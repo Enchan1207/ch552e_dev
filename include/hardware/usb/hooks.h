@@ -2,7 +2,9 @@
 #define HARDWARE_USB_HOOKS_H
 
 #include <sdcc/identifier.h>
+#include <stdbool.h>
 
+#include "control.h"
 #include "descriptor.h"
 #include "endpoint.h"
 
@@ -82,5 +84,48 @@ extern void usb_configure_endpoints(void);
  * @return usb_endpoint_config_ptr 構成情報へのポインタ。未使用の場合はNULL。
  */
 extern usb_endpoint_config_ptr usb_get_endpoint_config(uint8_t address);
+
+/**
+ * @brief クラス・ベンダー要求のSETUPを処理するフック
+ * @note
+ *  ユーザプログラムで実装してください。未対応の要求はUSB_CONTROL_STALLを返します。
+ *  標準要求・予約タイプは渡されません。対象Interface、Configuration等の検証は
+ *  このフックの責務です。要求番号やデータ形式をUSB共通層は解釈しません。
+ *
+ *  USB_CONTROL_STATUS: wLength=0の要求を受理し、Status INを返します。
+ *  USB_CONTROL_IN: D2HかつwLength>0の要求に対し、bufferへ応答を格納し、
+ *  *lengthに0〜64バイトの長さを設定してください。実送信長はwLengthで切り詰めます。
+ *  USB_CONTROL_OUT: H2Dの要求に対し、*lengthに受信する長さを設定してください。
+ *  1〜64バイトかつwLengthと一致する必要があります。受信後にusb_control_out()を呼びます。
+ *  応答方法・長さが不正な場合もSTALLし、usb_control_complete(false)を呼びます。
+ *
+ *  packetとbufferはこの呼び出し中のみ有効です。bufferはEP0の共用DMA領域であり、
+ *  最大64バイトまで書き込めます。次のSETUPで上書きされるため、保留する要求や候補値は
+ *  アプリ側で保持してください。設定の確定はusb_control_complete(true)で行ってください。
+ *  フックはUSB ISR内（初期化時の中断通知を除く）で同期的に呼ばれます。
+ *  待機やEP0レジスタ操作、USB APIの再入は行わないでください。
+ */
+extern usb_control_response_t usb_control_setup(
+    const usb_setup_packet_t __idata* packet,
+    uint8_t __xdata* buffer,
+    uint8_t __idata* length);
+
+/**
+ * @brief 要求した長さのOUTデータを受信した際の検証フック
+ * @note
+ *  bufferはこの呼び出し中のみ有効です。Status完了まで保持する候補値はコピーしてください。
+ *  trueでStatus INを返し、falseでSTALLします。ここでは設定を確定しないでください。
+ */
+extern bool usb_control_out(const uint8_t __xdata* buffer, uint8_t length);
+
+/**
+ * @brief 受理したクラス・ベンダー要求の完了・中断フック
+ * @note
+ *  SETUPフックがSTALL以外を返した要求ごとに一度呼ばれます。
+ *  success=trueはStatus完了、falseは新しいSETUP・バスリセット・不正転送による中断です。
+ *  trueで候補値を確定し、falseで破棄してください。中断時のEP0 DMA内容は保証しません。
+ *  標準要求と、SETUPフックがSTALLを返した要求については呼ばれません。
+ */
+extern void usb_control_complete(bool success);
 
 #endif /* HARDWARE_USB_HOOKS_H */
