@@ -4,6 +4,7 @@
 #include <sdcc/identifier.h>
 
 #include "descriptor.h"
+#include "endpoint.h"
 
 /** デバイスディスクリプタへのポインタ */
 typedef const __code usb_device_descriptor_t* usb_device_descriptor_ptr;
@@ -56,5 +57,21 @@ extern usb_descriptor_ptr usb_get_configuration_entry(uint8_t entry_index);
  * @return ディスクリプタへのポインタ、または NULL
  */
 extern usb_descriptor_ptr usb_get_configuration_entry_child(uint8_t entry_index, uint8_t child_index);
+
+/**
+ * @brief Configuration確定時にEP1〜4のDMAアドレス・方向を一括設定する。
+ * @note USB ISR内で呼ばれる。モードレジスタはあらかじめ無効化されている。
+ *       Bulk/Interruptのシングルバッファのみ対応。CTRL/T_LENはライブラリが管理する。
+ *       EP4のバッファはEP0 DMA直後に確保すること。
+ */
+extern void usb_configure_endpoints(void);
+
+/**
+ * @brief エンドポイントアドレスに対応する静的な転送構成を取得する。
+ * @note 未使用方向はNULL。OUTはrxを指定し、INはNULLとする。
+ *       bufferは構成フックが設定するDMA領域と一致させる。
+ *       ISR・メインループの双方から呼ばれるため状態を変更しないこと。
+ */
+extern usb_endpoint_config_ptr usb_get_endpoint_config(uint8_t address);
 
 #endif /* HARDWARE_USB_HOOKS_H */

@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "../request.h"
+#include "../device.h"
 #include "internal.h"
 
 static bool is_get_descriptor(usb_setup_packet_ptr packet) {
@@ -26,7 +27,8 @@ static bool is_set_address(usb_setup_packet_ptr packet) {
            packet->bRequest == REQ_SET_ADDRESS &&
            packet->wIndex == 0 &&
            packet->wLength.raw == 0 &&
-           packet->wValue.raw <= 127;
+           packet->wValue.raw <= 127 &&
+           usb_device_get_configuration() == 0;
 }
 
 static bool is_set_configuration(usb_setup_packet_ptr packet) {
@@ -34,7 +36,8 @@ static bool is_set_configuration(usb_setup_packet_ptr packet) {
            packet->bRequest == REQ_SET_CONFIGURATION &&
            packet->wIndex == 0 &&
            packet->wLength.raw == 0 &&
-           (packet->wValue.raw == 0 || packet->wValue.raw == 1);
+           (packet->wValue.raw == 0 ||
+            packet->wValue.raw == usb_get_configuration_descriptor()->bConfigurationValue);
 }
 
 bool usb_ep0_handle_setup(usb_setup_packet_ptr packet) {

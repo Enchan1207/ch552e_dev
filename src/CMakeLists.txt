@@ -9,6 +9,7 @@ target_sources(ch552e_dev PRIVATE
     main.c
     setup_fifo.c
     usb_descriptors.c
+    usb_endpoints.c
 )
 
 target_link_libraries(ch552e_dev PRIVATE 
