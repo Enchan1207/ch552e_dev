@@ -59,18 +59,26 @@ extern usb_descriptor_ptr usb_get_configuration_entry(uint8_t entry_index);
 extern usb_descriptor_ptr usb_get_configuration_entry_child(uint8_t entry_index, uint8_t child_index);
 
 /**
- * @brief Configuration確定時にEP1〜4のDMAアドレス・方向を一括設定する。
- * @note USB ISR内で呼ばれる。モードレジスタはあらかじめ無効化されている。
- *       Bulk/Interruptのシングルバッファのみ対応。CTRL/T_LENはライブラリが管理する。
- *       EP4のバッファはEP0 DMA直後に確保すること。
+ * @brief エンドポイントを構成するフック
+ * @note
+ *  この関数はユーザプログラムで実装する必要があります。Configuration確定時にUSB ISR内で呼び出されます。
+ *  EP1-4のモード (IN/OUTの有効化) とDMAアドレスを設定してください。
+ *  呼び出し前にすべてのデータエンドポイントは無効化されています。
+ *  Bulk/Interruptのシングルバッファのみ対応しており、CTRL/T_LENはライブラリが管理します。
+ *  EP4のDMAバッファはEP0のDMA領域の直後に確保してください。
+ *  構成情報に不足・不正があるエンドポイントはIN/OUTとも無効化されます。
  */
 extern void usb_configure_endpoints(void);
 
 /**
- * @brief エンドポイントアドレスに対応する静的な転送構成を取得する。
- * @note 未使用方向はNULL。OUTはrxを指定し、INはNULLとする。
- *       bufferは構成フックが設定するDMA領域と一致させる。
- *       ISR・メインループの双方から呼ばれるため状態を変更しないこと。
+ * @brief エンドポイントアドレスに対応する構成情報を返すフック
+ * @note
+ *  この関数はユーザプログラムで実装する必要があります。
+ *  構成情報は静的に定義し、呼び出し時に状態を変更しないでください。
+ *  bufferは構成フックで設定したDMA領域に一致させ、OUTのみrxを指定してください。
+ *
+ * @param address エンドポイントアドレス (ビット7: IN/OUT、下位ビット: EP番号1-4)
+ * @return usb_endpoint_config_ptr 構成情報へのポインタ。未使用の場合はNULL。
  */
 extern usb_endpoint_config_ptr usb_get_endpoint_config(uint8_t address);
 

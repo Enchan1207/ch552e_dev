@@ -25,17 +25,29 @@ typedef struct {
 typedef const __code usb_endpoint_config_t* usb_endpoint_config_ptr;
 
 /**
- * @brief INパケットを登録する。未構成・送信待ち・引数不正ならfalse。
- * @note メインループ専用。epは1〜4。dataはxRAM、length=0はZLP。
- *       trueは登録完了であり、ホストへの送信完了ではない。
+ * @brief INパケットを登録する
+ * @note メインループから呼び出してください。登録完了はホストへの送信完了を意味しません。
+ *
+ * @param ep エンドポイント番号 (1-4)
+ * @param data 送信データ (xRAM)。lengthが0の場合はNULLでも可。
+ * @param length データ長 (0の場合はZLPを登録)
+ * @retval true パケットの登録が完了した
+ * @retval false IN転送が無効、送信待ち、バスリセット待ち、または引数が不正
  */
-bool usb_endpoint_try_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length) __reentrant;
+bool usb_endpoint_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length) __reentrant;
 
 /**
- * @brief OUTパケットから最大capacityバイトを読み出す。
- * @note メインループ専用。epは1〜4。全データ消費まで次のOUTはNAK。
- * @return 読み出したバイト数 (0はZLP)、またはUSB_RX_EMPTY。
+ * @brief OUTパケットからデータを読み出す
+ * @note
+ *  メインループから呼び出してください。
+ *  パケットをすべて読み出すまで、次のOUT転送にはNAKを応答します。
+ *
+ * @param ep エンドポイント番号 (1-4)
+ * @param data 格納先 (xRAM)。capacityが0の場合はNULLでも可。
+ * @param capacity 格納先の容量 (バイト)。0の場合はZLPのみ読み出せる。
+ * @return uint8_t 読み出したバイト数 (0はZLP)。
+ *  OUT転送が無効、未受信、バスリセット待ち、または引数が不正な場合はUSB_RX_EMPTY。
  */
-uint8_t usb_endpoint_try_read(uint8_t ep, uint8_t __xdata* data, uint8_t capacity) __reentrant;
+uint8_t usb_endpoint_read(uint8_t ep, uint8_t __xdata* data, uint8_t capacity) __reentrant;
 
 #endif
