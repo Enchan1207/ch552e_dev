@@ -1,10 +1,9 @@
 #ifndef HARDWARE_USB_ENDPOINT_H
 #define HARDWARE_USB_ENDPOINT_H
 
+#include <sdcc/identifier.h>
 #include <stdbool.h>
 #include <stdint.h>
-
-#include <sdcc/identifier.h>
 
 /** 受信パケットなし。0はZLPを表す。 */
 #define USB_RX_EMPTY 0xFF
@@ -26,7 +25,7 @@ typedef const __code usb_endpoint_config_t* usb_endpoint_config_ptr;
 
 /**
  * @brief INパケットを登録する
- * @note メインループから呼び出してください。登録完了はホストへの送信完了を意味しません。
+ * @note メインループから呼び出してください。
  *
  * @param ep エンドポイント番号 (1-4)
  * @param data 送信データ (xRAM)。lengthが0の場合はNULLでも可。
@@ -38,9 +37,7 @@ bool usb_endpoint_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length)
 
 /**
  * @brief OUTパケットからデータを読み出す
- * @note
- *  メインループから呼び出してください。
- *  パケットをすべて読み出すまで、次のOUT転送にはNAKを応答します。
+ * @note メインループから呼び出してください。パケットをすべて読み出すまで、次のOUT転送にはNAKを応答します。
  *
  * @param ep エンドポイント番号 (1-4)
  * @param data 格納先 (xRAM)。capacityが0の場合はNULLでも可。
