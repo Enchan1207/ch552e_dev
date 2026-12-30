@@ -5,7 +5,6 @@
 #include <stddef.h>
 
 #include "ep0/ep0.h"
-#include "data_endpoints.h"
 
 void usb_init(void) {
     irq_disable();
@@ -15,7 +14,6 @@ void usb_init(void) {
 
     // USBエンドポイント0の初期化
     usb_ep0_init();
-    usb_data_endpoints_init();
 
     // 内部プルダウン無効
     UDEV_CTRL = bUD_PD_DIS;

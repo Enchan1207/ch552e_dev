@@ -21,12 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Test USB endpoint state transitions
-        run: |
-          gcc -std=gnu11 -O2 -D__INTELLISENSE__ -Iinclude -Wall -Wextra -Werror \
-            tests/usb_data_endpoints_test.c -o "$RUNNER_TEMP/usb_data_endpoints_test"
-          "$RUNNER_TEMP/usb_data_endpoints_test"
-
       - name: Set up toolchain path
         shell: bash
         run: |
