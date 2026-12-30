@@ -11,12 +11,10 @@
 /** OUT方向の転送コンテキスト。使用するEPにだけ確保する。 */
 typedef struct {
     volatile uint8_t length;
-    volatile uint8_t offset;
 } usb_endpoint_rx_ctx_t;
 
 /** 各方向の静的な転送構成 (__code)。 */
 typedef struct {
-    uint8_t __xdata* buffer;
     uint8_t max_packet_size;
     usb_endpoint_rx_ctx_t __idata* rx;
 } usb_endpoint_config_t;
@@ -24,27 +22,46 @@ typedef struct {
 typedef const __code usb_endpoint_config_t* usb_endpoint_config_ptr;
 
 /**
- * @brief INパケットを登録する
- * @note メインループから呼び出してください。
+ * @brief INエンドポイントのDMAバッファへ書き込めるか確認する
+ * @note メインループから呼び出してください。USB割り込みを禁止した状態で確認し、
+ *  バッファへの書き込みとusb_endpoint_tx_commit()まで禁止を維持してください。
  *
  * @param ep エンドポイント番号 (1-4)
- * @param data 送信データ (xRAM)。lengthが0の場合はNULLでも可。
- * @param length データ長 (0の場合はZLPを登録)
- * @retval true パケットの登録が完了した
- * @retval false IN転送が無効、送信待ち、バスリセット待ち、または引数が不正
+ * @retval true DMAバッファへ書き込み可能
+ * @retval false IN転送が無効、送信待ち、またはバスリセット待ち
  */
-bool usb_endpoint_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length) __reentrant;
+bool usb_endpoint_tx_ready(uint8_t ep);
 
 /**
- * @brief OUTパケットからデータを読み出す
- * @note メインループから呼び出してください。パケットをすべて読み出すまで、次のOUT転送にはNAKを応答します。
+ * @brief DMAバッファに格納したINパケットを送信予約する
+ * @note USB割り込みを禁止した状態で呼び出してください。送信予約後は次に
+ *  usb_endpoint_tx_ready()がtrueになるまでDMAバッファを書き換えないでください。
  *
  * @param ep エンドポイント番号 (1-4)
- * @param data 格納先 (xRAM)。capacityが0の場合はNULLでも可。
- * @param capacity 格納先の容量 (バイト)。0の場合はZLPのみ読み出せる。
- * @return uint8_t 読み出したバイト数 (0はZLP)。
- *  OUT転送が無効、未受信、バスリセット待ち、または引数が不正な場合はUSB_RX_EMPTY。
+ * @param length データ長 (0の場合はZLPを送信)
+ * @retval true パケットの送信予約が完了した
+ * @retval false IN転送が無効、送信待ち、バスリセット待ち、または長さが不正
  */
-uint8_t usb_endpoint_read(uint8_t ep, uint8_t __xdata* data, uint8_t capacity) __reentrant;
+bool usb_endpoint_tx_commit(uint8_t ep, uint8_t __idata length);
+
+/**
+ * @brief 受信したOUTパケットの長さを取得する
+ * @note メインループから呼び出してください。USB割り込みを禁止した状態で取得し、
+ *  DMAバッファの読み出しとusb_endpoint_rx_release()まで禁止を維持してください。
+ *
+ * @param ep エンドポイント番号 (1-4)
+ * @return uint8_t 受信したパケットの長さ (0はZLP)。
+ *  OUT転送が無効、未受信、またはバスリセット待ちの場合はUSB_RX_EMPTY。
+ */
+uint8_t usb_endpoint_rx_length(uint8_t ep);
+
+/**
+ * @brief OUTパケットの消費完了を通知し、次の受信を許可する
+ * @note USB割り込みを禁止した状態で呼び出してください。
+ *  未受信、OUT転送無効、またはバスリセット待ちの場合は何もしません。
+ *
+ * @param ep エンドポイント番号 (1-4)
+ */
+void usb_endpoint_rx_release(uint8_t ep);
 
 #endif

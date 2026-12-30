@@ -4,31 +4,23 @@
 
 #include "usb_endpoints.h"
 
-#define EP1_IN_ADDRESS 0x0040
-#define EP2_OUT_ADDRESS 0x0080
-#define EP2_IN_ADDRESS 0x00C0
-#define DMA_BUFFER_SIZE 64
-
-static __xdata __at(EP1_IN_ADDRESS) uint8_t ep1_in_buffer[DMA_BUFFER_SIZE];
-static __xdata __at(EP2_OUT_ADDRESS) uint8_t ep2_out_buffer[DMA_BUFFER_SIZE];
-static __xdata __at(EP2_IN_ADDRESS) uint8_t ep2_in_buffer[DMA_BUFFER_SIZE];
+__xdata __at(EP1_IN_ADDRESS) uint8_t ep1_in_buffer[DMA_BUFFER_SIZE];
+__xdata __at(EP2_OUT_ADDRESS) uint8_t ep2_out_buffer[DMA_BUFFER_SIZE];
+__xdata __at(EP2_IN_ADDRESS) uint8_t ep2_in_buffer[DMA_BUFFER_SIZE];
 
 static __idata usb_endpoint_rx_ctx_t ep2_rx;
 
 static const __code usb_endpoint_config_t ep1_in = {
-    .buffer = ep1_in_buffer,
     .max_packet_size = CDC_NOTIFICATION_MAX_PACKET_SIZE,
     .rx = NULL,
 };
 
 static const __code usb_endpoint_config_t ep2_out = {
-    .buffer = ep2_out_buffer,
     .max_packet_size = CDC_DATA_MAX_PACKET_SIZE,
     .rx = &ep2_rx,
 };
 
 static const __code usb_endpoint_config_t ep2_in = {
-    .buffer = ep2_in_buffer,
     .max_packet_size = CDC_DATA_MAX_PACKET_SIZE,
     .rx = NULL,
 };

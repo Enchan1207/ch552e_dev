@@ -75,7 +75,8 @@ extern void usb_configure_endpoints(void);
  * @note
  *  この関数はユーザプログラムで実装する必要があります。
  *  構成情報は静的に定義し、呼び出し時に状態を変更しないでください。
- *  bufferは構成フックで設定したDMA領域に一致させ、OUTのみrxを指定してください。
+ *  OUTのみrxを指定してください。DMAバッファはユーザプログラムで定義し、
+ *  usb_configure_endpoints()で設定したアドレスに配置してください。
  *
  * @param address エンドポイントアドレス (ビット7: IN/OUT、下位ビット: EP番号1-4)
  * @return usb_endpoint_config_ptr 構成情報へのポインタ。未使用の場合はNULL。

@@ -1,4 +1,3 @@
-#include <ch552e/interrupt.h>
 #include <ch552e/io.h>
 #include <hardware/usb/hooks.h>
 #include <stddef.h>
@@ -51,14 +50,13 @@ void usb_endpoints_reset(void) {
         usb_endpoint_config_ptr config = usb_get_endpoint_config(ep);
         if (config != NULL && config->rx != NULL) {
             config->rx->length = USB_RX_EMPTY;
-            config->rx->offset = 0;
         }
     }
 }
 
 static bool is_endpoint_config_valid(uint8_t address) {
     usb_endpoint_config_ptr config = usb_get_endpoint_config(address);
-    if (config == NULL || config->buffer == NULL ||
+    if (config == NULL ||
         config->max_packet_size == 0 || config->max_packet_size > 64) {
         return false;
     }
@@ -139,33 +137,24 @@ void usb_endpoint_handle_transfer(uint8_t status) {
 #define COMPLETE_OUT(n) UEP##n##_CTRL = ((UEP##n##_CTRL ^ bUEP_R_TOG) & ~MASK_UEP_R_RES) | UEP_R_RES_NAK
             EP_DISPATCH(ep, COMPLETE_OUT);
 #undef COMPLETE_OUT
-            config->rx->offset = 0;
             config->rx->length = USB_RX_LEN;
             break;
     }
 }
 
-bool usb_endpoint_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length) __reentrant {
-    if (length != 0 && data == NULL) {
+bool usb_endpoint_tx_ready(uint8_t ep) {
+    return !UIF_BUS_RST && (endpoint_mode(ep) & EP_TX_ENABLED) &&
+           (endpoint_ctrl(ep) & MASK_UEP_T_RES) == UEP_T_RES_NAK;
+}
+
+bool usb_endpoint_tx_commit(uint8_t ep, uint8_t __idata length) {
+    if (!usb_endpoint_tx_ready(ep)) {
         return false;
     }
 
-    bool irq_enabled = IE_USB;
-    IE_USB = 0;
-
-    bool ready = false;
-    if (UIF_BUS_RST || !(endpoint_mode(ep) & EP_TX_ENABLED) ||
-        (endpoint_ctrl(ep) & MASK_UEP_T_RES) != UEP_T_RES_NAK) {
-        goto done;
-    }
-
     usb_endpoint_config_ptr config = usb_get_endpoint_config(ep | USB_ENDPOINT_DIRECTION_IN);
-    if (length > config->max_packet_size) {
-        goto done;
-    }
-
-    for (uint8_t i = 0; i < length; i++) {
-        config->buffer[i] = data[i];
+    if (length > config->max_packet_size || UIF_BUS_RST) {
+        return false;
     }
 
 #define ARM_TX(n) \
@@ -173,52 +162,29 @@ bool usb_endpoint_write(uint8_t ep, const uint8_t __xdata* data, uint8_t length)
     UEP##n##_CTRL = (UEP##n##_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK
     EP_DISPATCH(ep, ARM_TX);
 #undef ARM_TX
-    ready = true;
-
-done:
-    IE_USB = irq_enabled;
-    return ready;
+    return true;
 }
 
-uint8_t usb_endpoint_read(uint8_t ep, uint8_t __xdata* data, uint8_t capacity) __reentrant {
-    if (capacity != 0 && data == NULL) {
+uint8_t usb_endpoint_rx_length(uint8_t ep) {
+    if (UIF_BUS_RST || !(endpoint_mode(ep) & EP_RX_ENABLED)) {
         return USB_RX_EMPTY;
     }
 
-    bool irq_enabled = IE_USB;
-    IE_USB = 0;
+    return usb_get_endpoint_config(ep)->rx->length;
+}
 
-    uint8_t count = USB_RX_EMPTY;
+void usb_endpoint_rx_release(uint8_t ep) {
     if (UIF_BUS_RST || !(endpoint_mode(ep) & EP_RX_ENABLED)) {
-        goto done;
+        return;
     }
 
-    usb_endpoint_config_ptr config = usb_get_endpoint_config(ep);
-    usb_endpoint_rx_ctx_t __idata* rx = config->rx;
-    if (rx->length == USB_RX_EMPTY) {
-        goto done;
+    usb_endpoint_rx_ctx_t __idata* rx = usb_get_endpoint_config(ep)->rx;
+    if (rx->length == USB_RX_EMPTY || UIF_BUS_RST) {
+        return;
     }
 
-    uint8_t remaining = rx->length - rx->offset;
-    if (capacity == 0 && remaining != 0) {
-        goto done;
-    }
-
-    count = remaining > capacity ? capacity : remaining;
-    for (uint8_t i = 0; i < count; i++) {
-        data[i] = config->buffer[rx->offset + i];
-    }
-
-    rx->offset += count;
-    if (rx->offset == rx->length) {
-        rx->length = USB_RX_EMPTY;
-        rx->offset = 0;
+    rx->length = USB_RX_EMPTY;
 #define REARM_RX(n) UEP##n##_CTRL = (UEP##n##_CTRL & ~MASK_UEP_R_RES) | UEP_R_RES_ACK
-        EP_DISPATCH(ep, REARM_RX);
+    EP_DISPATCH(ep, REARM_RX);
 #undef REARM_RX
-    }
-
-done:
-    IE_USB = irq_enabled;
-    return count;
 }
