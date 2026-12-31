@@ -27,14 +27,20 @@ bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t __idata* packet) {
     return true;
 }
 
-bool usb_setup_fifo_pop(usb_setup_fifo_item_t* packet) {
+bool usb_setup_fifo_pop(usb_setup_fifo_item_t __idata* packet) {
     uint8_t tail = fifo.tail;
 
     if (tail == fifo.head) {
         return false;
     }
 
-    *packet = fifo.entries[tail];
+    // 構造体代入はSDCCの非再入__memcpyを呼ぶ。USB ISR側のコピーと
+    // 作業領域を共有しないよう、メモリ空間を限定してバイト単位で転送する。
+    uint8_t __idata* dest = (uint8_t __idata*)packet;
+    const uint8_t __xdata* src = (const uint8_t __xdata*)&fifo.entries[tail];
+    for (uint8_t i = 0; i < sizeof(*packet); i++) {
+        dest[i] = src[i];
+    }
     fifo.tail = (tail + 1) & (USB_SETUP_FIFO_SIZE - 1);
     return true;
 }

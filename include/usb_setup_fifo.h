@@ -20,6 +20,6 @@ typedef usb_setup_packet_t usb_setup_fifo_item_t;
 
 void usb_setup_fifo_init(void);
 bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t __idata* packet);
-bool usb_setup_fifo_pop(usb_setup_fifo_item_t* packet);
+bool usb_setup_fifo_pop(usb_setup_fifo_item_t __idata* packet);
 
 #endif /* HARDWARE_USB_SETUP_FIFO_H */
