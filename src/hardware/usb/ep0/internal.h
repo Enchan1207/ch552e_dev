@@ -55,6 +55,9 @@ typedef enum {
 
     /** アイドル (リクエストを処理できる状態) */
     USB_STATE_IDLE,
+
+    /** 完了通知済み。次のSETUPまでStatus INのDATA1 ZLPを再送できる。 */
+    USB_STATE_CONTROL_STATUS_DONE,
 } usb_ep0_state;
 
 /** USBコンテキスト */
