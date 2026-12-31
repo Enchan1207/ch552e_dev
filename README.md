@@ -53,14 +53,22 @@ EP0にはクラス・ベンダー要求用のフックを用意しています�
 
 ## ホストテスト
 
-ClangまたはGCCとCMake、Ninjaを使い、USBレジスタを変数に置き換えて
+ClangまたはGCC（C11・C++17対応）とCMake、Ninja、GoogleTestを使い、USBレジスタを変数に置き換えて
 EP0とCDCの転送処理を検証します。SDCCによる実機向けビルドとは別に実行します。
+テストはC++で記述し、製品コードはホスト側でもCとしてコンパイルします。
+GoogleTest v1.17.0は構成時にCMakeのFetchContentで取得し、SHA256を検証します。
+初回構成にはネットワーク接続が必要です。
 
 ```sh
 cmake -S tests -B build/host-tests -G Ninja
 cmake --build build/host-tests
 ctest --test-dir build/host-tests --output-on-failure
 ```
+
+各テストケースはCTestへ個別に登録されます。たとえばCDCのケースだけを実行するには
+`ctest --test-dir build/host-tests -R '^CdcTest\.' --output-on-failure`を使います。
+取得済みのGoogleTestソースを使う場合は、構成時に
+`-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path/to/googletest`を指定できます。
 
 実機のUSBタイミングやホストOSとの接続は、このテストの検証対象に含みません。
 

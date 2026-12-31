@@ -1,7 +1,8 @@
-#include <assert.h>
-#include <stdio.h>
+#include <gtest/gtest.h>
+
 #include <string.h>
 
+extern "C" {
 #include <hardware/usb/usb.h>
 
 #include "hardware/usb/device.h"
@@ -9,6 +10,13 @@
 #include "hardware/usb/ep0/internal.h"
 #include "usb_cdc.h"
 #include "usb_endpoints.h"
+}
+
+// EP0内部ヘッダのマクロをC++標準ライブラリへ持ち込まない。
+#undef min
+#undef max
+
+extern "C" {
 
 volatile uint8_t UEP0_CTRL, UEP0_T_LEN, USB_RX_LEN, USB_INT_ST, USB_DEV_AD, P1_4;
 volatile uint8_t UEP1_CTRL, UEP1_T_LEN, UEP2_CTRL, UEP2_T_LEN;
@@ -23,6 +31,8 @@ bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t* packet) {
     return true;
 }
 
+} // extern "C"
+
 static const uint8_t default_coding[7] = {0x00, 0xC2, 0x01, 0x00, 0, 0, 8};
 static const uint8_t coding_9600[7] = {0x80, 0x25, 0x00, 0x00, 0, 0, 8};
 
@@ -31,11 +41,13 @@ static void transfer(uint8_t status, uint8_t length) {
     USB_RX_LEN = length;
     UIF_TRANSFER = 1;
     __isr_INT_NO_USB();
-    assert(UIF_TRANSFER == 0);
+    EXPECT_EQ(UIF_TRANSFER, 0);
 }
 
 static void setup(uint8_t type, uint8_t request, uint16_t value, uint16_t index, uint16_t length) {
-    const uint8_t bytes[] = {type, request, value, value >> 8, index, index >> 8, length, length >> 8};
+    const uint8_t bytes[] = {type, request, static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8),
+        static_cast<uint8_t>(index), static_cast<uint8_t>(index >> 8),
+        static_cast<uint8_t>(length), static_cast<uint8_t>(length >> 8)};
     memcpy(ep0_buffer, bytes, sizeof(bytes));
     transfer(UIS_TOKEN_SETUP, sizeof(bytes));
 }
@@ -45,15 +57,15 @@ static void out(uint8_t length) { transfer(UIS_TOKEN_OUT | bUIS_TOG_OK, length);
 static void notification_complete(void) { transfer(UIS_TOKEN_IN | 1, 0); }
 
 static void assert_ep0_status_in(void) {
-    assert((UEP0_CTRL & MASK_UEP_T_RES) == UEP_T_RES_ACK);
-    assert(UEP0_CTRL & bUEP_T_TOG);
-    assert(UEP0_T_LEN == 0);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_T_RES), UEP_T_RES_ACK);
+    EXPECT_TRUE(UEP0_CTRL & bUEP_T_TOG);
+    EXPECT_EQ(UEP0_T_LEN, 0);
 }
 
 static void assert_stall(void) {
-    assert((UEP0_CTRL & MASK_UEP_R_RES) == UEP_R_RES_STALL);
-    assert((UEP0_CTRL & MASK_UEP_T_RES) == UEP_T_RES_STALL);
-    assert(UEP0_T_LEN == 0);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_R_RES), UEP_R_RES_STALL);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_T_RES), UEP_T_RES_STALL);
+    EXPECT_EQ(UEP0_T_LEN, 0);
 }
 
 static void reset_fixture(void) {
@@ -68,7 +80,7 @@ static void set_configuration(uint8_t configuration) {
     setup(0x00, 0x09, configuration, 0, 0);
     assert_ep0_status_in();
     in();
-    assert(usb_device_get_configuration() == configuration);
+    EXPECT_EQ(usb_device_get_configuration(), configuration);
 }
 
 static void configure(void) {
@@ -78,17 +90,17 @@ static void configure(void) {
 
 static void get_coding(const uint8_t expected[7]) {
     setup(0xA1, 0x21, 0, 0, 7);
-    assert((UEP0_CTRL & MASK_UEP_T_RES) == UEP_T_RES_ACK);
-    assert(UEP0_T_LEN == 7);
-    assert(memcmp(ep0_buffer, expected, 7) == 0);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_T_RES), UEP_T_RES_ACK);
+    EXPECT_EQ(UEP0_T_LEN, 7);
+    EXPECT_EQ(memcmp(ep0_buffer, expected, 7), 0);
     in();
     out(0);
 }
 
 static void begin_set_coding(const uint8_t coding[7]) {
     setup(0x21, 0x20, 0, 0, 7);
-    assert((UEP0_CTRL & MASK_UEP_R_RES) == UEP_R_RES_ACK);
-    assert((UEP0_CTRL & MASK_UEP_T_RES) == UEP_T_RES_NAK);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_R_RES), UEP_R_RES_ACK);
+    EXPECT_EQ((UEP0_CTRL & MASK_UEP_T_RES), UEP_T_RES_NAK);
     memcpy(ep0_buffer, coding, 7);
     out(7);
 }
@@ -103,14 +115,14 @@ static void set_control_lines(uint8_t state) {
     setup(0x21, 0x22, state, 0, 0);
     assert_ep0_status_in();
     in();
-    assert(usb_cdc_get_control_line_state() == state);
+    EXPECT_EQ(usb_cdc_get_control_line_state(), state);
 }
 
 static void assert_notification(uint8_t state) {
     const uint8_t expected[] = {0xA1, 0x20, 0, 0, 0, 0, 2, 0, state, 0};
-    assert(UEP1_T_LEN == sizeof(expected));
-    assert((UEP1_CTRL & MASK_UEP_T_RES) == UEP_T_RES_ACK);
-    assert(memcmp(ep1_in_buffer, expected, sizeof(expected)) == 0);
+    EXPECT_EQ(UEP1_T_LEN, sizeof(expected));
+    EXPECT_EQ((UEP1_CTRL & MASK_UEP_T_RES), UEP_T_RES_ACK);
+    EXPECT_EQ(memcmp(ep1_in_buffer, expected, sizeof(expected)), 0);
 }
 
 static void bus_reset(void) {
@@ -118,16 +130,23 @@ static void bus_reset(void) {
     UIF_TRANSFER = 1;
     USB_INT_ST = UIS_TOKEN_IN | 1;
     __isr_INT_NO_USB();
-    assert(UIF_BUS_RST == 0 && UIF_TRANSFER == 0);
-    assert(usb_device_get_configuration() == 0);
-    assert(UEP4_1_MOD == 0 && UEP2_3_MOD == 0);
-    assert(usb_cdc_get_control_line_state() == 0);
+    EXPECT_EQ(UIF_BUS_RST, 0);
+    EXPECT_EQ(UIF_TRANSFER, 0);
+    EXPECT_EQ(usb_device_get_configuration(), 0);
+    EXPECT_EQ(UEP4_1_MOD, 0);
+    EXPECT_EQ(UEP2_3_MOD, 0);
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
 }
 
-static void test_configuration_and_defaults(void) {
-    reset_fixture();
+class CdcTest : public ::testing::Test {
+protected:
+    void SetUp() override { reset_fixture(); }
+};
+
+TEST_F(CdcTest, ConfigurationAndDefaults) {
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0 && ep1_in_buffer[0] == 0xEE);
+    EXPECT_EQ(UEP1_T_LEN, 0);
+    EXPECT_EQ(ep1_in_buffer[0], 0xEE);
     setup(0xA1, 0x21, 0, 0, 7);
     assert_stall();
     setup(0x21, 0x20, 0, 0, 7);
@@ -137,22 +156,23 @@ static void test_configuration_and_defaults(void) {
 
     setup(0x00, 0x09, 1, 0, 0);
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0); // Status確定前は未構成。
+    EXPECT_EQ(UEP1_T_LEN, 0); // Status確定前は未構成。
     in();
     get_coding(default_coding);
-    assert(usb_cdc_get_control_line_state() == 0);
-    assert(UEP1_DMA == 0x0040 && UEP2_DMA == 0x0080);
-    assert(UEP4_1_MOD == bUEP1_TX_EN);
-    assert(UEP2_3_MOD == (bUEP2_RX_EN | bUEP2_TX_EN));
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
+    EXPECT_EQ(UEP1_DMA, 0x0040);
+    EXPECT_EQ(UEP2_DMA, 0x0080);
+    EXPECT_EQ(UEP4_1_MOD, bUEP1_TX_EN);
+    EXPECT_EQ(UEP2_3_MOD, (bUEP2_RX_EN | bUEP2_TX_EN));
     usb_cdc_poll();
     assert_notification(3);
-    assert(!(UEP1_CTRL & bUEP_T_TOG));
+    EXPECT_FALSE((UEP1_CTRL & bUEP_T_TOG));
     notification_complete();
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0);
+    EXPECT_EQ(UEP1_T_LEN, 0);
 }
 
-static void test_line_coding(void) {
+TEST_F(CdcTest, LineCoding) {
     const uint8_t examples[][7] = {
         {0x80, 0x25, 0, 0, 0, 0, 8},
         {0xEF, 0xCD, 0xAB, 0x89, 2, 2, 7},
@@ -162,6 +182,7 @@ static void test_line_coding(void) {
     };
     configure();
     for (unsigned i = 0; i < sizeof(examples) / sizeof(examples[0]); i++) {
+        SCOPED_TRACE(i);
         set_coding(examples[i]);
         get_coding(examples[i]);
     }
@@ -180,6 +201,7 @@ static void test_line_coding(void) {
         {6, 0}, {6, 4}, {6, 9}, {6, 15}, {6, 17}, {6, 255},
     };
     for (unsigned i = 0; i < sizeof(bad_fields) / sizeof(bad_fields[0]); i++) {
+        SCOPED_TRACE(i);
         memcpy(invalid, coding_9600, 7);
         invalid[bad_fields[i].offset] = bad_fields[i].value;
         begin_set_coding(invalid);
@@ -195,29 +217,30 @@ static void test_line_coding(void) {
     get_coding(coding_9600);
 }
 
-static void test_control_lines(void) {
+TEST_F(CdcTest, ControlLines) {
     configure();
     for (uint8_t state = 0; state < 4; state++) {
+        SCOPED_TRACE(state);
         uint8_t previous = usb_cdc_get_control_line_state();
         setup(0x21, 0x22, state, 0, 0);
-        assert(usb_cdc_get_control_line_state() == previous);
+        EXPECT_EQ(usb_cdc_get_control_line_state(), previous);
         in();
-        assert(usb_cdc_get_control_line_state() == state);
+        EXPECT_EQ(usb_cdc_get_control_line_state(), state);
     }
 
     setup(0x21, 0x22, 0, 0, 0);
     get_coding(default_coding); // Status前の切替ではDTR/RTSを変えない。
-    assert(usb_cdc_get_control_line_state() == 3);
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 3);
 
     usb_cdc_poll();
     assert_notification(3); // DTR/RTSをそのまま通知状態へコピーしない。
     notification_complete();
     set_control_lines(0);
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0);
+    EXPECT_EQ(UEP1_T_LEN, 0);
 }
 
-static void test_bad_requests(void) {
+TEST_F(CdcTest, BadRequests) {
     const struct { uint8_t type, request; uint16_t value, index, length; } cases[] = {
         {0xA1, 0x20, 0, 0, 7}, {0x20, 0x20, 0, 0, 7}, {0x41, 0x20, 0, 0, 7},
         {0x21, 0x20, 1, 0, 7}, {0x21, 0x20, 0, 1, 7}, {0x21, 0x20, 0, 0x100, 7},
@@ -234,15 +257,16 @@ static void test_bad_requests(void) {
     set_coding(coding_9600);
     set_control_lines(3);
     for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        SCOPED_TRACE(i);
         setup(cases[i].type, cases[i].request, cases[i].value, cases[i].index, cases[i].length);
         assert_stall();
         in();
-        assert(usb_cdc_get_control_line_state() == 3);
+        EXPECT_EQ(usb_cdc_get_control_line_state(), 3);
         get_coding(coding_9600);
     }
 }
 
-static void test_notification_backpressure(void) {
+TEST_F(CdcTest, NotificationBackpressure) {
     configure();
     usb_cdc_poll();
     assert_notification(3);
@@ -257,7 +281,7 @@ static void test_notification_backpressure(void) {
     notification_complete();
     usb_cdc_poll();
     assert_notification(0x41);
-    assert(UEP1_CTRL & bUEP_T_TOG);
+    EXPECT_TRUE(UEP1_CTRL & bUEP_T_TOG);
 
     usb_cdc_set_serial_state(0x21); // 送信予約後の新しいparityイベントを保持。
     usb_cdc_poll();
@@ -267,10 +291,10 @@ static void test_notification_backpressure(void) {
     assert_notification(0x21);
     notification_complete();
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0); // 消費済みイベントを再通知しない。
+    EXPECT_EQ(UEP1_T_LEN, 0); // 消費済みイベントを再通知しない。
     usb_cdc_set_serial_state(1);
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0); // 同じレベルのみの更新では通知しない。
+    EXPECT_EQ(UEP1_T_LEN, 0); // 同じレベルのみの更新では通知しない。
     usb_cdc_set_serial_state(0x21);
     usb_cdc_poll();
     assert_notification(0x21); // 同じ種類の新しいイベントは再通知する。
@@ -280,35 +304,37 @@ static void test_notification_backpressure(void) {
     assert_notification(0x7F); // 予約ビットは通知しない。
 }
 
-static void test_irq_state_and_reset_pending(void) {
+TEST_F(CdcTest, IrqStateAndResetPending) {
     configure();
     IE_USB = 0;
     usb_cdc_set_serial_state(2);
-    assert(IE_USB == 0);
+    EXPECT_EQ(IE_USB, 0);
     usb_cdc_poll();
-    assert(IE_USB == 0);
+    EXPECT_EQ(IE_USB, 0);
     assert_notification(2);
     IE_USB = 1;
     usb_cdc_set_serial_state(1);
     usb_cdc_poll();
-    assert(IE_USB == 1);
+    EXPECT_EQ(IE_USB, 1);
     assert_notification(2);
     notification_complete();
 
     UIF_BUS_RST = 1;
     usb_cdc_set_serial_state(0x43);
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0 && IE_USB == 1);
+    EXPECT_EQ(UEP1_T_LEN, 0);
+    EXPECT_EQ(IE_USB, 1);
     bus_reset();
     usb_cdc_poll();
-    assert(UEP1_T_LEN == 0);
+    EXPECT_EQ(UEP1_T_LEN, 0);
     set_configuration(1);
     usb_cdc_poll();
     assert_notification(3); // 旧セッションの状態・イベントは持ち越さない。
 }
 
-static void test_reconfiguration_and_reset(void) {
+TEST_F(CdcTest, ReconfigurationAndReset) {
     for (unsigned reset_kind = 0; reset_kind < 3; reset_kind++) {
+        SCOPED_TRACE(reset_kind);
         configure();
         set_coding(coding_9600);
         set_control_lines(3);
@@ -320,24 +346,25 @@ static void test_reconfiguration_and_reset(void) {
             bus_reset();
         } else if (reset_kind == 1) {
             set_configuration(0);
-            assert(UEP4_1_MOD == 0 && UEP2_3_MOD == 0);
-            assert(usb_cdc_get_control_line_state() == 0);
+            EXPECT_EQ(UEP4_1_MOD, 0);
+            EXPECT_EQ(UEP2_3_MOD, 0);
+            EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
         } else {
             set_configuration(1); // 同じConfigurationの再設定も初期化する。
         }
         usb_cdc_poll();
         if (reset_kind < 2) {
-            assert(UEP1_T_LEN == 0);
+            EXPECT_EQ(UEP1_T_LEN, 0);
             setup(0xA1, 0x21, 0, 0, 7);
             assert_stall();
             usb_cdc_set_serial_state(0x7F); // 未構成中の更新は持ち越さない。
             set_configuration(1);
         }
         get_coding(default_coding);
-        assert(usb_cdc_get_control_line_state() == 0);
+        EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
         usb_cdc_poll();
         assert_notification(3);
-        assert(!(UEP1_CTRL & bUEP_T_TOG));
+        EXPECT_FALSE((UEP1_CTRL & bUEP_T_TOG));
     }
 
     configure();
@@ -345,10 +372,11 @@ static void test_reconfiguration_and_reset(void) {
     set_control_lines(3);
     setup(0x00, 0x09, 0, 0, 0);
     get_coding(coding_9600); // 構成解除自体がStatus前に中断された場合。
-    assert(usb_device_get_configuration() == 1 && usb_cdc_get_control_line_state() == 3);
+    EXPECT_EQ(usb_device_get_configuration(), 1);
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 3);
     setup(0x00, 0x09, 2, 0, 0);
     assert_stall(); // 未定義Configurationでクラス状態を初期化しない。
-    assert(usb_device_get_configuration() == 1);
+    EXPECT_EQ(usb_device_get_configuration(), 1);
     get_coding(coding_9600);
 
     begin_set_coding(default_coding);
@@ -358,17 +386,5 @@ static void test_reconfiguration_and_reset(void) {
     setup(0x21, 0x22, 3, 0, 0);
     bus_reset();
     set_configuration(1);
-    assert(usb_cdc_get_control_line_state() == 0);
-}
-
-int main(void) {
-    test_configuration_and_defaults();
-    test_line_coding();
-    test_control_lines();
-    test_bad_requests();
-    test_notification_backpressure();
-    test_irq_state_and_reset_pending();
-    test_reconfiguration_and_reset();
-    puts("CDC control and notification tests passed");
-    return 0;
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
 }
