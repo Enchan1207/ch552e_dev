@@ -14,6 +14,7 @@ void usb_ep0_handle_out(uint8_t length) {
             return;
 
         case USB_STATE_CONTROL_STATUS_IN:
+        case USB_STATE_CONTROL_STATUS_DONE:
             // DATA同期不一致の再送は入口で捨てる。同期した追加データは要求長超過。
             usb_ep0_stall();
             return;

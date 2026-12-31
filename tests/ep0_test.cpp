@@ -141,7 +141,7 @@ TEST_F(Ep0Test, StatusAndDispatch) {
     EXPECT_EQ(completed, 1);
     EXPECT_EQ(aborted, 0);
     EXPECT_EQ(committed, 0x34);
-    assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
     in();
     EXPECT_EQ(completed, 1);
 
@@ -193,6 +193,62 @@ TEST_F(Ep0Test, InData) {
         out(0);
         EXPECT_EQ(completed, 1);
     }
+}
+
+TEST_F(Ep0Test, ControlStatusReplay) {
+    response = USB_CONTROL_OUT;
+    response_length = 7;
+    setup(0x21, 0x93, 0, 0, 7);
+    ep0_buffer[0] = 0x55;
+    out(7);
+    in();
+    EXPECT_EQ(completed, 1);
+    EXPECT_EQ(committed, 0x55);
+
+    // 実機で観測したStatus IN後のDATA1再送と、続くStatusの再取得。
+    transfer(UIS_TOKEN_OUT, 7);
+    EXPECT_EQ(outs, 1);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
+    EXPECT_TRUE(UEP0_CTRL & bUEP_T_TOG);
+    in();
+    in();
+    EXPECT_EQ(completed, 1);
+    EXPECT_EQ(aborted, 0);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 0);
+
+    // 新しいSETUPでは古いStatusの再送を終了する。
+    setup(0x21, 0x93, 0, 0, 7);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+    EXPECT_TRUE(usb_ep0_ctx.control_active);
+    EXPECT_EQ(aborted, 0);
+
+    // 同期した追加DATA0は完了後でも受理せず、設定も再適用しない。
+    out(7);
+    in();
+    out(1);
+    assert_stall();
+    EXPECT_EQ(outs, 2);
+    EXPECT_EQ(completed, 2);
+    EXPECT_EQ(aborted, 0);
+}
+
+TEST_F(Ep0Test, ControlStatusReplayReset) {
+    response = USB_CONTROL_STATUS;
+    setup(0x41, 0x91, 0x1234, 0, 0);
+    in();
+    EXPECT_EQ(completed, 1);
+    EXPECT_TRUE(UEP0_CTRL & bUEP_R_TOG);
+    EXPECT_TRUE(UEP0_CTRL & bUEP_T_TOG);
+    in();
+    EXPECT_EQ(completed, 1);
+
+    UIF_BUS_RST = 1;
+    __isr_INT_NO_USB();
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_NAK, 0);
+    EXPECT_FALSE(usb_ep0_ctx.control_active);
+    in();
+    EXPECT_EQ(completed, 1);
+    EXPECT_EQ(aborted, 0);
 }
 
 TEST_F(Ep0Test, OutData) {

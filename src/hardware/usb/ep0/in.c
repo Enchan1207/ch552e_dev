@@ -33,10 +33,17 @@ void usb_ep0_handle_in(void) {
             return;
 
         case USB_STATE_CONTROL_STATUS_IN:
-            usb_ep0_ctx.state = USB_STATE_IDLE;
+            usb_ep0_ctx.state = USB_STATE_CONTROL_STATUS_DONE;
             UEP0_T_LEN = 0;
-            UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+            // ホストの再試行に備えてDATA1のStatusを保持する。
+            // OUTの同期ビットも保持し、最後のデータの再送を二重適用しない。
+            UEP0_CTRL = (UEP0_CTRL & bUEP_R_TOG) |
+                        bUEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             usb_ep0_finish_control(true);
+            return;
+
+        case USB_STATE_CONTROL_STATUS_DONE:
+            // 完了フックは呼び直さず、同じDATA1 ZLPを返し続ける。
             return;
 
         case USB_STATE_SEND_CONFIGURATION_DESCRIPTOR:
