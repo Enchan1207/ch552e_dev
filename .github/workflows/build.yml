@@ -56,7 +56,7 @@ jobs:
       - name: Build
         run: cmake --build --preset target
 
-      - name: Test EP0 on host
+      - name: Test USB on host
         run: |
           cmake -S tests -B build/host-tests -G Ninja
           cmake --build build/host-tests

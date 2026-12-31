@@ -3,12 +3,10 @@
 #include "hardware/usb/cdc.h"
 #include "hardware/usb/hooks.h"
 #include "usb_endpoints.h"
+#include "usb_cdc.h"
 
 #define USB_TEST_VENDOR_ID 0x1209
 #define USB_TEST_PRODUCT_ID 0x0001
-
-#define CDC_CONTROL_INTERFACE 0
-#define CDC_DATA_INTERFACE 1
 
 // Entryの列挙位置はbInterfaceNumberとは独立している。
 #define CDC_IAD_ENTRY 0
@@ -47,7 +45,7 @@ static const __code usb_configuration_descriptor_t configuration_descriptor = {
     .bDescriptorType = USB_DESCRIPTOR_TYPE_CONFIGURATION,
     .wTotalLength = CDC_CONFIGURATION_LENGTH,
     .bNumInterface = 2,
-    .bConfigurationValue = 1,
+    .bConfigurationValue = CDC_CONFIGURATION_VALUE,
     .iConfiguration = 0,
     .bmAttributes = 0x80,
     .bMaxPower = USB_MAX_POWER(100),
@@ -95,7 +93,6 @@ static const __code usb_cdc_acm_descriptor_t cdc_acm = {
     .bFunctionLength = sizeof(usb_cdc_acm_descriptor_t),
     .bDescriptorType = USB_CDC_DESCRIPTOR_TYPE_CS_INTERFACE,
     .bDescriptorSubtype = USB_CDC_DESCRIPTOR_SUBTYPE_ACM,
-    // TODO: 宣言する制御要求とSERIAL_STATE通知の処理は後続で実装する。
     .bmCapabilities = USB_CDC_ACM_CAPABILITY_LINE_CONTROL,
 };
 
@@ -111,7 +108,7 @@ static const __code usb_cdc_union_descriptor_t cdc_union = {
 static const __code usb_endpoint_descriptor_t cdc_notification_endpoint = {
     .bLength = sizeof(usb_endpoint_descriptor_t),
     .bDescriptorType = USB_DESCRIPTOR_TYPE_ENDPOINT,
-    .bEndpointAddress = USB_ENDPOINT_DIRECTION_IN | 1,
+    .bEndpointAddress = USB_ENDPOINT_DIRECTION_IN | CDC_NOTIFICATION_ENDPOINT,
     .bmAttributes = USB_ENDPOINT_DESCRIPTOR_ATTRIBUTE_INTERRUPT,
     .wMaxPacketSize = CDC_NOTIFICATION_MAX_PACKET_SIZE,
     .bInterval = 16,  // Full-Speedで16ms。

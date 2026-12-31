@@ -10,10 +10,21 @@ void usb_ep0_handle_out(uint8_t length) {
             }
             usb_ep0_ctx.state = USB_STATE_CONTROL_STATUS_IN;
             UEP0_T_LEN = 0;
-            UEP0_CTRL = bUEP_T_TOG | UEP_R_RES_NAK | UEP_T_RES_ACK;
+            UEP0_CTRL = bUEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             return;
 
+        case USB_STATE_CONTROL_STATUS_IN:
+            // DATA同期不一致の再送は入口で捨てる。同期した追加データは要求長超過。
+            usb_ep0_stall();
+            return;
+
+        case USB_STATE_SEND_DEVICE_DESCRIPTOR:
+        case USB_STATE_SEND_CONFIGURATION_DESCRIPTOR:
+        case USB_STATE_SEND_CONFIGURATION_ZLP:
+        case USB_STATE_SEND_CONTROL_DATA:
+        case USB_STATE_SEND_CONTROL_ZLP:
         case USB_STATE_WAIT_STATUS_OUT:
+            // 最終INのACKが失われても、Status OUTがデータ受信成功を示す。
             if (length != 0) {
                 usb_ep0_stall();
                 break;

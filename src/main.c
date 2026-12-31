@@ -5,6 +5,7 @@
 #include "bit_util.h"
 #include "hardware/uart1.h"
 #include "hardware/usb/usb.h"
+#include "usb_cdc.h"
 
 int main(void) {
     irq_disable();
@@ -33,7 +34,8 @@ int main(void) {
     uart_print("Initialized.\r\n");
 
     while (1) {
-        while (usb_setup_fifo_pop(&setup_packet)) {
+        usb_cdc_poll();
+        if (usb_setup_fifo_pop(&setup_packet)) {
             uart_print("SETUP bmRequestType:0x");
             uart_print_hex(setup_packet.bmRequestType);
             uart_print(" bRequest:0x");
