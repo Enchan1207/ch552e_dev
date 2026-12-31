@@ -1,7 +1,21 @@
 cmake_minimum_required(VERSION 3.21)
-project(usb_host_tests LANGUAGES C)
+project(usb_host_tests LANGUAGES C CXX)
+
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(googletest
+    URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.17.0
+    URL_HASH SHA256=65fab701d9829d38cb77c14acdc431d2108bfdbf8979e40eb8ae567edf10b27c
+)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
 
 enable_testing()
+include(GoogleTest)
 
 set(USB_CONTROL_SOURCES
     ../src/ch552e/memory.c
@@ -16,9 +30,9 @@ set(USB_CONTROL_SOURCES
     ../src/hardware/usb/ep0/prepare.c
 )
 
-add_executable(ep0_test ep0_test.c ${USB_CONTROL_SOURCES})
+add_executable(ep0_test ep0_test.cpp ${USB_CONTROL_SOURCES})
 add_executable(cdc_test
-    cdc_test.c
+    cdc_test.cpp
     ../src/usb_cdc.c
     ../src/usb_endpoints.c
     ../src/hardware/usb/endpoint.c
@@ -26,10 +40,13 @@ add_executable(cdc_test
 )
 foreach(test_target ep0_test cdc_test)
     target_include_directories(${test_target} PRIVATE support ../include ../src)
-    set_target_properties(${test_target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
+    set_target_properties(${test_target} PROPERTIES
+        C_STANDARD 11 C_STANDARD_REQUIRED YES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES
+    )
+    target_link_libraries(${test_target} PRIVATE GTest::gtest_main)
     # USB上の構造体だけSDCCの配置に合わせる。テストはClang/GCCを使用する。
-    target_compile_options(${test_target} PRIVATE -Wall -Wextra -Werror -UNDEBUG
+    target_compile_options(${test_target} PRIVATE -Wall -Wextra -Werror
         -include ${CMAKE_CURRENT_SOURCE_DIR}/support/usb_wire_layout.h)
+    gtest_discover_tests(${test_target})
 endforeach()
-add_test(NAME ep0 COMMAND ep0_test)
-add_test(NAME cdc COMMAND cdc_test)
