@@ -1,0 +1,161 @@
+#include <ch552e/io.h>
+#include <ch552e/interrupt.h>
+#include <hardware/usb/cdc.h>
+#include <hardware/usb/hooks.h>
+
+#include "usb_cdc.h"
+#include "usb_endpoints.h"
+
+#if USB_CDC_SERIAL_STATE_SIZE > CDC_NOTIFICATION_MAX_PACKET_SIZE
+#error "SERIAL_STATE must fit in one notification packet"
+#endif
+
+typedef enum {
+    CDC_PENDING_NONE,
+    CDC_PENDING_LINE_CODING,
+    CDC_PENDING_CONTROL_LINES,
+} cdc_pending_t;
+
+static __idata usb_cdc_line_coding_t line_coding;
+static __idata cdc_pending_t pending;
+static __idata union {
+    usb_cdc_line_coding_t line_coding;
+    uint8_t control_lines;
+} candidate;
+
+/* ISRとmainループで共有する状態。main側の複合操作はUSB割り込みを禁止する。 */
+static volatile __idata bool configured;
+static volatile __idata uint8_t control_lines;
+static volatile __idata uint8_t serial_signals;
+static volatile __idata uint8_t serial_events;
+static volatile __idata bool notification_pending;
+
+void usb_configuration_changed(uint8_t configuration) {
+    configured = configuration == CDC_CONFIGURATION_VALUE;
+    pending = CDC_PENDING_NONE;
+    line_coding.dwDTERate = 115200;
+    line_coding.bCharFormat = 0;
+    line_coding.bParityType = 0;
+    line_coding.bDataBits = 8;
+    control_lines = 0;
+    // UART未接続の仮想ポートとしてDCD/DSRをassertする。DTR/RTSとは独立。
+    serial_signals = configured ? USB_CDC_SERIAL_STATE_DCD | USB_CDC_SERIAL_STATE_DSR : 0;
+    serial_events = 0;
+    notification_pending = configured;
+}
+
+usb_control_response_t usb_control_setup(
+    const usb_setup_packet_t __idata* packet,
+    uint8_t __xdata* buffer,
+    uint8_t __idata* length) {
+    pending = CDC_PENDING_NONE;
+    if (!configured || packet->wIndex != CDC_CONTROL_INTERFACE) {
+        return USB_CONTROL_STALL;
+    }
+
+    switch (packet->bRequest) {
+        case USB_CDC_REQUEST_SET_LINE_CODING:
+            if (packet->bmRequestType != 0x21 || packet->wValue != 0 ||
+                packet->wLength != USB_CDC_LINE_CODING_SIZE) {
+                return USB_CONTROL_STALL;
+            }
+            pending = CDC_PENDING_LINE_CODING;
+            *length = USB_CDC_LINE_CODING_SIZE;
+            return USB_CONTROL_OUT;
+
+        case USB_CDC_REQUEST_GET_LINE_CODING:
+            if (packet->bmRequestType != 0xA1 || packet->wValue != 0 ||
+                packet->wLength != USB_CDC_LINE_CODING_SIZE) {
+                return USB_CONTROL_STALL;
+            }
+            buffer[0] = (uint8_t)line_coding.dwDTERate;
+            buffer[1] = (uint8_t)(line_coding.dwDTERate >> 8);
+            buffer[2] = (uint8_t)(line_coding.dwDTERate >> 16);
+            buffer[3] = (uint8_t)(line_coding.dwDTERate >> 24);
+            buffer[4] = line_coding.bCharFormat;
+            buffer[5] = line_coding.bParityType;
+            buffer[6] = line_coding.bDataBits;
+            *length = USB_CDC_LINE_CODING_SIZE;
+            return USB_CONTROL_IN;
+
+        case USB_CDC_REQUEST_SET_CONTROL_LINE_STATE:
+            if (packet->bmRequestType != 0x21 || packet->wLength != 0 ||
+                (packet->wValue & ~USB_CDC_CONTROL_LINE_MASK) != 0) {
+                return USB_CONTROL_STALL;
+            }
+            candidate.control_lines = (uint8_t)packet->wValue;
+            pending = CDC_PENDING_CONTROL_LINES;
+            return USB_CONTROL_STATUS;
+
+        default:
+            return USB_CONTROL_STALL;
+    }
+}
+
+bool usb_control_out(const uint8_t __xdata* buffer, uint8_t length) {
+    if (pending != CDC_PENDING_LINE_CODING || length != USB_CDC_LINE_CODING_SIZE ||
+        buffer[4] > 2 || buffer[5] > 4 ||
+        !((buffer[6] >= 5 && buffer[6] <= 8) || buffer[6] == 16)) {
+        return false;
+    }
+
+    candidate.line_coding.dwDTERate = (uint32_t)buffer[0] |
+                                      ((uint32_t)buffer[1] << 8) |
+                                      ((uint32_t)buffer[2] << 16) |
+                                      ((uint32_t)buffer[3] << 24);
+    candidate.line_coding.bCharFormat = buffer[4];
+    candidate.line_coding.bParityType = buffer[5];
+    candidate.line_coding.bDataBits = buffer[6];
+    return true;
+}
+
+void usb_control_complete(bool success) {
+    if (success) {
+        if (pending == CDC_PENDING_LINE_CODING) {
+            line_coding = candidate.line_coding;
+        } else if (pending == CDC_PENDING_CONTROL_LINES) {
+            control_lines = candidate.control_lines;
+        }
+    }
+    pending = CDC_PENDING_NONE;
+}
+
+uint8_t usb_cdc_get_control_line_state(void) {
+    return control_lines;
+}
+
+void usb_cdc_set_serial_state(uint8_t state) {
+    uint8_t usb_irq_enabled = IE_USB;
+    IE_USB = 0;
+    if (configured && !UIF_BUS_RST) {
+        uint8_t signals = state & USB_CDC_SERIAL_STATE_SIGNAL_MASK;
+        if (signals != serial_signals || (state & USB_CDC_SERIAL_STATE_EVENT_MASK)) {
+            serial_signals = signals;
+            serial_events |= state & USB_CDC_SERIAL_STATE_EVENT_MASK;
+            notification_pending = true;
+        }
+    }
+    IE_USB = usb_irq_enabled;
+}
+
+void usb_cdc_poll(void) {
+    uint8_t usb_irq_enabled = IE_USB;
+    IE_USB = 0;
+    if (configured && notification_pending && usb_endpoint_tx_ready(CDC_NOTIFICATION_ENDPOINT)) {
+        ep1_in_buffer[0] = 0xA1;
+        ep1_in_buffer[1] = USB_CDC_NOTIFICATION_SERIAL_STATE;
+        ep1_in_buffer[2] = 0;
+        ep1_in_buffer[3] = 0;
+        ep1_in_buffer[4] = CDC_CONTROL_INTERFACE;
+        ep1_in_buffer[5] = 0;
+        ep1_in_buffer[6] = 2;
+        ep1_in_buffer[7] = 0;
+        ep1_in_buffer[8] = serial_signals | serial_events;
+        ep1_in_buffer[9] = 0;
+        if (usb_endpoint_tx_commit(CDC_NOTIFICATION_ENDPOINT, USB_CDC_SERIAL_STATE_SIZE)) {
+            serial_events = 0;
+            notification_pending = false;
+        }
+    }
+    IE_USB = usb_irq_enabled;
+}

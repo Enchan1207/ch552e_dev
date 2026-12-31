@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -56,6 +55,12 @@ jobs:
 
       - name: Build
         run: cmake --build --preset target
+
+      - name: Test USB on host
+        run: |
+          cmake -S tests -B build/host-tests -G Ninja
+          cmake --build build/host-tests
+          ctest --test-dir build/host-tests --output-on-failure
 
       - name: Report memory usage
         shell: bash
