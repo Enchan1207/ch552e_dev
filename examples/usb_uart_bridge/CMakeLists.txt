@@ -5,4 +5,4 @@ add_executable(usb_uart_bridge
     usb_cdc.c
 )
 
-target_link_libraries(usb_uart_bridge PRIVATE uart1 usb ch552e)
+target_link_libraries(usb_uart_bridge PRIVATE ch552e::uart1 ch552e::usb)

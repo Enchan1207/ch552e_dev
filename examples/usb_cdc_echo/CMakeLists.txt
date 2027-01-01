@@ -6,4 +6,4 @@ add_executable(usb_cdc_echo
     usb_cdc.c
 )
 
-target_link_libraries(usb_cdc_echo PRIVATE uart1 usb ch552e)
+target_link_libraries(usb_cdc_echo PRIVATE ch552e::uart1 ch552e::usb)
