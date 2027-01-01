@@ -28,6 +28,7 @@ static unsigned configuration_changes, aborts_at_configuration;
 static uint8_t last_configuration;
 static uint8_t candidate, committed;
 static usb_setup_packet_t last_setup;
+static usb_setup_packet_t observed_setup;
 
 usb_control_response_t usb_control_setup(
     const usb_setup_packet_t* packet, uint8_t* buffer, uint8_t* length) {
@@ -60,10 +61,9 @@ void usb_control_complete(bool success) {
     candidate = 0;
 }
 
-bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t* packet) {
-    (void)packet;
+void usb_setup_observed(const usb_setup_packet_t* packet) {
+    observed_setup = *packet;
     logged++;
-    return true;
 }
 
 void usb_endpoints_reset(void) {}
@@ -124,6 +124,29 @@ class Ep0Test : public ::testing::Test {
 protected:
     void SetUp() override { reset_fixture(); }
 };
+
+TEST_F(Ep0Test, SetupObservationIncludesStandardAndRejectedRequests) {
+    setup(0x80, 0x06, 0x0100, 0, 18); // GET_DESCRIPTORはクラス要求フックに渡らない。
+    EXPECT_EQ(logged, 1);
+    EXPECT_EQ(setups, 0);
+    EXPECT_EQ(observed_setup.bmRequestType, 0x80);
+    EXPECT_EQ(observed_setup.bRequest, 0x06);
+    EXPECT_EQ(observed_setup.wLength, 18);
+    assert_response(UEP_R_RES_ACK, UEP_T_RES_ACK, 18);
+
+    setup(0x41, 0xFE, 0x1234, 0x5678, 0); // 未対応のベンダー要求も観測する。
+    EXPECT_EQ(logged, 2);
+    EXPECT_EQ(setups, 1);
+    EXPECT_EQ(observed_setup.bRequest, 0xFE);
+    EXPECT_EQ(observed_setup.wValue, 0x1234);
+    EXPECT_EQ(observed_setup.wIndex, 0x5678);
+    assert_stall();
+
+    transfer(UIS_TOKEN_SETUP, 7); // 不正長では観測しない。
+    EXPECT_EQ(logged, 2);
+    EXPECT_EQ(setups, 1);
+    assert_stall();
+}
 
 TEST_F(Ep0Test, StatusAndDispatch) {
     response = USB_CONTROL_STATUS;

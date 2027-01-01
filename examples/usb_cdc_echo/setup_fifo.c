@@ -1,4 +1,6 @@
-#include "usb_setup_fifo.h"
+#include <hardware/usb/hooks.h>
+
+#include "setup_fifo.h"
 
 typedef struct {
     volatile uint8_t head;
@@ -43,4 +45,8 @@ bool usb_setup_fifo_pop(usb_setup_fifo_item_t __idata* packet) {
     }
     fifo.tail = (tail + 1) & (USB_SETUP_FIFO_SIZE - 1);
     return true;
+}
+
+void usb_setup_observed(const usb_setup_packet_t __idata* packet) {
+    (void)usb_setup_fifo_push_isr(packet);
 }

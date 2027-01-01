@@ -1,0 +1,2 @@
+add_subdirectory(usb_cdc_echo)
+add_subdirectory(usb_uart_bridge)

@@ -18,6 +18,17 @@ typedef const __code usb_configuration_descriptor_t* usb_configuration_descripto
 typedef const __code uint8_t* usb_descriptor_ptr;
 
 /**
+ * @brief 8バイトのSETUPを受信した際の観測フック
+ * @note
+ *  ユーザプログラムで実装してください。観測しない場合は空の関数にします。
+ *  標準・クラス・ベンダー・未対応要求を含め、要求の検証・処理前にUSB ISR内で呼びます。
+ *  長さが8バイトでないSETUPでは呼びません。要求の受理・拒否には関与しません。
+ *  packetは呼び出し中のみ有効です。保持する場合はアプリ側の領域へコピーしてください。
+ *  待機、packetやEPレジスタの変更、USB APIへの再入は行わないでください。
+ */
+extern void usb_setup_observed(const usb_setup_packet_t __idata* packet);
+
+/**
  * @brief デバイスディスクリプタ取得フック
  * @note この関数はユーザプログラムで実装する必要があります。
  *

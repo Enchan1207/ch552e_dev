@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.12)
 
 add_library(usb)
+target_include_directories(usb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../../include)
 
 target_sources(usb PRIVATE
     usb.c

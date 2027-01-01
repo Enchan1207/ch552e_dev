@@ -9,7 +9,7 @@
 
 #ifndef UART1_RX_BUFSIZE
 /** UART1受信バッファサイズ */
-#define UART1_RX_BUFSIZE 32
+#define UART1_RX_BUFSIZE 128
 #endif
 
 #if (UART1_RX_BUFSIZE & (UART1_RX_BUFSIZE - 1)) != 0
@@ -22,7 +22,7 @@
 
 #ifndef UART1_TX_BUFSIZE
 /** UART1送信バッファサイズ */
-#define UART1_TX_BUFSIZE 32
+#define UART1_TX_BUFSIZE 128
 #endif
 
 #if (UART1_TX_BUFSIZE & (UART1_TX_BUFSIZE - 1)) != 0
@@ -40,48 +40,28 @@
 
 ISR(INT_NO_UART1);
 
-/**
- * @brief UART1を初期化し、通信を開始する
- *
- * @note ボーレートを変更する場合は、include前に `UART1_BAUD_RATE` をdefineしてください。
- */
+/** UART1を初期化する。UART1_BAUD_RATE等はドライバのコンパイル時に指定する。 */
 void uart_begin(void);
 
 /**
- * @brief 単一byteを送信
- *
- * @param data
+ * mainから呼ぶ非ブロッキングAPI。TXキューへコピーできたバイト数を返す。
+ * 戻り値がlength未満なら残りは呼び出し側で保持し、次の機会に再試行する。
+ * dataは戻った後に再利用できる。ISRからは呼ばない。
+ * TX開始に必要な短い区間だけIE_UART1を保存・禁止・復元する。
  */
-void uart_write(uint8_t data);
+uint8_t uart_write(const uint8_t __xdata* data, uint8_t length);
+
+/** mainから呼ぶ。RXキューから最大capacityバイトを取り出し、実際のバイト数を返す。 */
+uint8_t uart_read(uint8_t __xdata* data, uint8_t capacity);
+
+/** ソフトウェアRXキューの溢れを取得・クリアする。IE_UART1は保存・復元する。 */
+bool uart_take_rx_overrun(void);
 
 /**
- * @brief 文字列を送信
- *
- * @param str
- * @note 終端 (`\0`) が来るまで送信し続けます。
+ * RX/TXの保留データとoverrunを破棄する。IE_UART1は保存・復元する。
+ * USBの再構成フックからも呼べるが、uart_read/writeと同時には呼ばないこと。
+ * 既にSBUF1へ渡した1バイトの送信は中断しない。
  */
-void uart_print(const char* const str);
-
-/**
- * @brief 単一byteを16進数形式で送信
- *
- * @param value
- */
-void uart_print_hex(uint8_t value);
-
-/**
- * @brief 単一byteを受信
- *
- * @note 受信が完了するまでブロックします。受信できるデータがあるか確認する場合は `uart_available` を利用します。
- * @return uint8_t 受信した値
- */
-uint8_t uart_read(void);
-
-/**
- * @brief 受信バッファの状態を取得
- *
- * @return 受信できるデータがあるか
- */
-bool uart_available(void);
+void uart_discard(void);
 
 #endif /* HARDWARE_UART1_H */

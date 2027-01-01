@@ -10,6 +10,7 @@ extern "C" {
 #include "hardware/usb/ep0/internal.h"
 #include "usb_cdc.h"
 #include "usb_endpoints.h"
+#include "setup_fifo.h"
 }
 
 // EP0内部ヘッダのマクロをC++標準ライブラリへ持ち込まない。
@@ -25,11 +26,7 @@ volatile uint8_t UEP4_1_MOD, UEP2_3_MOD, IE_USB;
 volatile uint8_t UIF_BUS_RST, UIF_TRANSFER, UIF_SUSPEND;
 volatile uint16_t UEP0_DMA, UEP1_DMA, UEP2_DMA, UEP3_DMA;
 
-/* CDCフック、データEP処理、ディスクリプタはすべて製品コードを使用する。 */
-bool usb_setup_fifo_push_isr(const usb_setup_fifo_item_t* packet) {
-    (void)packet;
-    return true;
-}
+/* CDCフック、データEP、ディスクリプタ、SETUP観測は実装例のコードを使用する。 */
 
 } // extern "C"
 
@@ -69,6 +66,7 @@ static void assert_stall(void) {
 }
 
 static void reset_fixture(void) {
+    usb_setup_fifo_init();
     usb_ep0_reset();
     usb_device_reset();
     UIF_BUS_RST = UIF_TRANSFER = UIF_SUSPEND = 0;
@@ -297,6 +295,38 @@ TEST_F(CdcTest, ConfigurationAndDefaults) {
     notification_complete();
     usb_cdc_poll();
     EXPECT_EQ(UEP1_T_LEN, 0);
+}
+
+TEST_F(CdcTest, SetupObserverCopiesRequestsToExampleFifo) {
+    configure();
+    get_coding(default_coding);
+    usb_setup_fifo_item_t packet;
+    ASSERT_TRUE(usb_setup_fifo_pop(&packet));
+    EXPECT_EQ(packet.bmRequestType, 0x00);
+    EXPECT_EQ(packet.bRequest, 0x09); // SET_CONFIGURATIONの標準要求。
+    EXPECT_EQ(packet.wValue, 1);
+    EXPECT_EQ(packet.wLength, 0);
+    ASSERT_TRUE(usb_setup_fifo_pop(&packet));
+    EXPECT_EQ(packet.bmRequestType, 0xA1);
+    EXPECT_EQ(packet.bRequest, 0x21); // EP0 DMAが上書きされてもコピーは残る。
+    EXPECT_EQ(packet.wLength, 7);
+    EXPECT_FALSE(usb_setup_fifo_pop(&packet));
+}
+
+TEST_F(CdcTest, FullSetupLogDoesNotBlockControlRequests) {
+    configure();
+    for (unsigned i = 0; i < USB_SETUP_FIFO_SIZE * 2; i++) {
+        get_coding(default_coding);
+    }
+    usb_setup_fifo_item_t packet;
+    unsigned count = 0;
+    while (usb_setup_fifo_pop(&packet)) {
+        count++;
+    }
+    EXPECT_EQ(count, USB_SETUP_FIFO_SIZE - 1);
+    get_coding(default_coding); // 消費後に再び記録できる。
+    EXPECT_TRUE(usb_setup_fifo_pop(&packet));
+    EXPECT_FALSE(usb_setup_fifo_pop(&packet));
 }
 
 TEST_F(CdcTest, DtrLifecycleCommitsAfterStatus) {

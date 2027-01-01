@@ -6,6 +6,31 @@
 #include "hardware/uart1.h"
 #include "hardware/usb/usb.h"
 #include "usb_cdc.h"
+#include "setup_fifo.h"
+
+// 診断ログの待機はエコー例に閉じ込め、共通UART APIは非ブロッキングに保つ。
+// FIFO (head/tail各1バイト + SETUP列) の直後に1バイトの送信用領域を置く。
+static __xdata __at(USB_SETUP_FIFO_ADDRESS + 2 + USB_SETUP_FIFO_SIZE * sizeof(usb_setup_fifo_item_t))
+uint8_t log_byte;
+
+static void log_write(uint8_t byte) {
+    log_byte = byte;
+    while (uart_write(&log_byte, 1) == 0) {
+        // UART割り込みがキューを進めるまで待つ。USB割り込みも有効のまま。
+    }
+}
+
+static void uart_print(const char* text) {
+    while (*text) {
+        log_write(*text++);
+    }
+}
+
+static void uart_print_hex(uint8_t value) {
+    static const __code char hex[] = "0123456789ABCDEF";
+    log_write(hex[value >> 4]);
+    log_write(hex[value & 0x0F]);
+}
 
 int main(void) {
     irq_disable();
