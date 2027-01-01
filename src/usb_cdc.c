@@ -29,6 +29,8 @@ static volatile __idata uint8_t control_lines;
 static volatile __idata uint8_t serial_signals;
 static volatile __idata uint8_t serial_events;
 static volatile __idata bool notification_pending;
+// close直後の再openでも、OFFの通知をONで上書きしない。
+static volatile __idata bool closed_state_pending;
 
 void usb_configuration_changed(uint8_t configuration) {
     configured = configuration == CDC_CONFIGURATION_VALUE;
@@ -38,8 +40,9 @@ void usb_configuration_changed(uint8_t configuration) {
     line_coding.bParityType = 0;
     line_coding.bDataBits = 8;
     control_lines = 0;
-    // UART未接続の仮想ポートとしてDCD/DSRをassertする。DTR/RTSとは独立。
-    serial_signals = configured ? USB_CDC_SERIAL_STATE_DCD | USB_CDC_SERIAL_STATE_DSR : 0;
+    // 構成完了時は未open。DTRの確定後にDCD/DSRを切り替える。
+    serial_signals = 0;
+    closed_state_pending = false;
     serial_events = 0;
     notification_pending = configured;
 }
@@ -114,6 +117,15 @@ void usb_control_complete(bool success) {
         if (pending == CDC_PENDING_LINE_CODING) {
             line_coding = candidate.line_coding;
         } else if (pending == CDC_PENDING_CONTROL_LINES) {
+            if ((control_lines ^ candidate.control_lines) & USB_CDC_CONTROL_LINE_DTR) {
+                if (candidate.control_lines & USB_CDC_CONTROL_LINE_DTR) {
+                    serial_signals = USB_CDC_SERIAL_STATE_DCD | USB_CDC_SERIAL_STATE_DSR;
+                } else {
+                    serial_signals = 0;
+                    closed_state_pending = true;
+                }
+                notification_pending = true;
+            }
             control_lines = candidate.control_lines;
         }
     }
@@ -150,11 +162,21 @@ void usb_cdc_poll(void) {
         ep1_in_buffer[5] = 0;
         ep1_in_buffer[6] = 2;
         ep1_in_buffer[7] = 0;
-        ep1_in_buffer[8] = serial_signals | serial_events;
+        uint8_t signals = serial_signals;
+        if (closed_state_pending) {
+            signals = 0;
+        }
+        ep1_in_buffer[8] = signals | serial_events;
         ep1_in_buffer[9] = 0;
         if (usb_endpoint_tx_commit(CDC_NOTIFICATION_ENDPOINT, USB_CDC_SERIAL_STATE_SIZE)) {
             serial_events = 0;
-            notification_pending = false;
+            if (closed_state_pending) {
+                closed_state_pending = false;
+                // OFFの送信中にONへ変わっていれば、その後でONも送る。
+                notification_pending = serial_signals != 0;
+            } else {
+                notification_pending = false;
+            }
         }
     }
     IE_USB = usb_irq_enabled;
