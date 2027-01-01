@@ -40,10 +40,11 @@ Configuration全体は75バイトで、IADにより制御用Interface 0とデー
 EP0で`SET_LINE_CODING`、`GET_LINE_CODING`、`SET_CONTROL_LINE_STATE`に対応し、
 EP1 INで`SERIAL_STATE`を通知します。Line Codingの初期値は115200・8N1です。
 設定はUSB上で保持・読み戻しを行い、DTR/RTSもStatus完了後に確定します。
-UART未接続の仮想ポートとして、構成完了時はDCD/DSRをともにassertします。
+UART未接続の仮想ポートとして、DTRのON/OFFに合わせてDCD/DSRを通知します。
 
 UARTとの中継は後続の対応です。現在のUART1は引き続きログ出力に使用し、
-EP2のデータはアプリ側で処理しません。今回の実装範囲はポート開閉・設定・通知までです。
+EP2 OUTの受信データはEP2 INへそのままエコーバックします。
+mainループから`usb_cdc_echo_poll()`を呼び、送信待ちの間は受信データを保持します。
 CDCの動作方針と実機確認手順は[CDC ACMの設計](docs/usb-cdc.md)を参照してください。
 
 EP0にはクラス・ベンダー要求用のフックを用意しています。
