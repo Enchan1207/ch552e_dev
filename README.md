@@ -39,8 +39,13 @@ wchisp flash build/target/examples/usb_cdc_echo/usb_cdc_echo.ihx
 各例がmain、USBディスクリプタ、EP構成、CDC処理、診断処理とそれらのRAM配置を持ちます。
 共通ライブラリは実装例のヘッダやソースに依存しません。
 
-現在の実装例は`examples/usb_cdc_echo/`です。USBエコーと、SETUP要求のUART1ログを提供します。
-SETUP FIFOはこの例のローカル実装であり、SDKの公開機能には含めません。
+実装例は次の2つです。
+
+- `examples/usb_cdc_echo/`：USB内のエコーバック。SETUP FIFOとUART1診断ログを持ちます。
+- `examples/usb_uart_bridge/`：USBとUART1の双方向中継。UARTは9600・8N1固定です。
+
+UART中継例にはSETUP FIFOと診断ログを持たせず、SETUP観測フックを空にします。
+エコー例では従来のFIFOとログを維持し、ログ用の待機処理はその例の中に置きます。
 別の例を追加する際は、そのディレクトリのCMakeで実行ターゲットを定義し、
 必要な共通ライブラリをリンクして`examples/CMakeLists.txt`から追加します。
 
@@ -61,8 +66,7 @@ EP1 INで`SERIAL_STATE`を通知します。Line Codingの初期値は115200・8
 設定はUSB上で保持・読み戻しを行い、DTR/RTSもStatus完了後に確定します。
 UART未接続の仮想ポートとして、DTRのON/OFFに合わせてDCD/DSRを通知します。
 
-UARTとの中継は後続の対応です。現在のUART1は引き続きログ出力に使用し、
-EP2 OUTの受信データはEP2 INへそのままエコーバックします。
+`usb_cdc_echo`ではEP2 OUTの受信データをEP2 INへそのままエコーバックします。
 mainループから`usb_cdc_echo_poll()`を呼び、送信待ちの間は受信データを保持します。
 CDCの動作方針と実機確認手順は[CDC ACMの設計](docs/usb-cdc.md)を参照してください。
 
@@ -70,6 +74,27 @@ EP0にはクラス・ベンダー要求用のフックを用意しています�
 データなし要求と、1パケット（最大64バイト）のデータIN/OUTに対応します。
 アプリ側のCDC処理はこれらのフックを使用します。未対応要求はSTALLを返します。
 フックの責務と完了・中断の扱いは[制御転送の設計](docs/usb-control.md)を参照してください。
+
+## USB–UART中継
+
+```sh
+cmake --build --preset target --target usb_uart_bridge
+wchisp flash build/target/examples/usb_uart_bridge/usb_uart_bridge.ihx
+```
+
+UART1は9600・8N1固定で、起動ログやSETUPログを送信しません。
+CDCのLine Coding初期値も9600・8N1です。PC側の設定変更は保持・読み戻しのみで、
+実UARTにはまだ反映しません。DTR/RTSも実UARTのフロー制御には適用しません。
+UARTのRX/TXキューは各128バイト（実効127バイト）です。
+
+UARTアダプタのTX/RXとCH552EのRXD1/TXD1をクロス接続し、GNDを共通にすると、
+次のスクリプトで双方向同時転送と再openを確認できます。
+
+```sh
+uv run --with pyserial tools/uart_bridge_smoke.py /dev/cu.usbmodemXXXX /dev/cu.usbserial-XXXX
+```
+
+処理・RAM配置・溢れ時の方針は[UART中継の設計](docs/usb-uart-bridge.md)を参照してください。
 
 ## ホストテスト
 

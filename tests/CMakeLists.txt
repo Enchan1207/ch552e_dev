@@ -19,7 +19,6 @@ include(GoogleTest)
 
 set(USB_CONTROL_SOURCES
     ../src/ch552e/memory.c
-    ../examples/usb_cdc_echo/usb_descriptors.c
     ../src/hardware/usb/device.c
     ../src/hardware/usb/isr.c
     ../src/hardware/usb/ep0/ep0.c
@@ -30,20 +29,35 @@ set(USB_CONTROL_SOURCES
     ../src/hardware/usb/ep0/prepare.c
 )
 
-add_executable(ep0_test ep0_test.cpp ${USB_CONTROL_SOURCES})
+add_executable(ep0_test ep0_test.cpp ../examples/usb_cdc_echo/usb_descriptors.c ${USB_CONTROL_SOURCES})
 add_executable(cdc_test
     cdc_test.cpp
     ../examples/usb_cdc_echo/usb_cdc.c
     ../examples/usb_cdc_echo/usb_endpoints.c
     ../examples/usb_cdc_echo/setup_fifo.c
+    ../examples/usb_cdc_echo/usb_descriptors.c
     ../src/hardware/usb/endpoint.c
     ${USB_CONTROL_SOURCES}
 )
 add_executable(uart1_test uart1_test.cpp
     ../src/hardware/uart1/uart1.c ../src/hardware/uart1/isr.c)
-target_compile_definitions(uart1_test PRIVATE F_SYS=6000000UL)
-foreach(test_target ep0_test cdc_test uart1_test)
-    target_include_directories(${test_target} PRIVATE support ../include ../src ../examples/usb_cdc_echo)
+add_executable(bridge_test bridge_test.cpp
+    ../examples/usb_uart_bridge/usb_cdc.c
+    ../examples/usb_uart_bridge/usb_endpoints.c
+    ../examples/usb_uart_bridge/usb_descriptors.c
+    ../src/hardware/uart1/uart1.c ../src/hardware/uart1/isr.c
+    ../src/hardware/usb/endpoint.c
+    ${USB_CONTROL_SOURCES}
+)
+target_include_directories(bridge_test PRIVATE ../examples/usb_uart_bridge)
+foreach(test_target ep0_test cdc_test)
+    target_include_directories(${test_target} PRIVATE ../examples/usb_cdc_echo)
+endforeach()
+foreach(test_target uart1_test bridge_test)
+    target_compile_definitions(${test_target} PRIVATE F_SYS=6000000UL)
+endforeach()
+foreach(test_target ep0_test cdc_test uart1_test bridge_test)
+    target_include_directories(${test_target} PRIVATE support ../include ../src)
     set_target_properties(${test_target} PROPERTIES
         C_STANDARD 11 C_STANDARD_REQUIRED YES
         CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES
