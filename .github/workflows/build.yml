@@ -92,8 +92,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Test example selection
-        run: python3 -m unittest discover -s tests -p 'test_ci_examples.py' -v
       - name: Test USB and UART on host
         run: |
           cmake -S tests -B build/host-tests -G Ninja

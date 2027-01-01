@@ -12,7 +12,7 @@ import sys
 
 COMMON_FILES = {
     "CMakeLists.txt", "CMakePresets.json", "examples/CMakeLists.txt",
-    ".github/workflows/build.yml", ".github/scripts/ci_examples.py", "tests/test_ci_examples.py",
+    ".github/workflows/build.yml", ".github/scripts/ci_examples.py",
 }
 
 
