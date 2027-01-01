@@ -35,6 +35,7 @@ int main(void) {
 
     while (1) {
         usb_cdc_poll();
+        usb_cdc_echo_poll();
         if (usb_setup_fifo_pop(&setup_packet)) {
             uart_print("SETUP bmRequestType:0x");
             uart_print_hex(setup_packet.bmRequestType);

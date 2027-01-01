@@ -143,6 +143,133 @@ protected:
     void SetUp() override { reset_fixture(); }
 };
 
+static void receive_data(uint8_t length, uint8_t seed) {
+    ASSERT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_ACK);
+    for (uint8_t i = 0; i < length; i++) {
+        ep2_out_buffer[i] = seed + i;
+    }
+    transfer(UIS_TOKEN_OUT | bUIS_TOG_OK | 2, length);
+    EXPECT_EQ(usb_endpoint_rx_length(2), length);
+    EXPECT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_NAK);
+}
+
+static void assert_echo(uint8_t length, uint8_t seed) {
+    EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_ACK);
+    EXPECT_EQ(UEP2_T_LEN, length);
+    for (uint8_t i = 0; i < length; i++) {
+        EXPECT_EQ(ep2_in_buffer[i], static_cast<uint8_t>(seed + i));
+    }
+}
+
+TEST_F(CdcTest, EchoPacketLengthsAndFullPacketTermination) {
+    configure();
+    // DTR未設定でも、バイナリをそのまま返す。0は未受信と区別する。
+    for (uint8_t length : {0, 1, 63, 64}) {
+        SCOPED_TRACE(length);
+        memset(ep2_in_buffer, 0xEE, DMA_BUFFER_SIZE);
+        receive_data(length, 0xE0);
+        usb_cdc_echo_poll();
+        assert_echo(length, 0xE0);
+        if (length < DMA_BUFFER_SIZE) {
+            EXPECT_EQ(ep2_in_buffer[length], 0xEE);
+        }
+        EXPECT_EQ(usb_endpoint_rx_length(2), USB_RX_EMPTY);
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_ACK);
+        transfer(UIS_TOKEN_IN | 2, 0);
+        usb_cdc_echo_poll();
+        if (length == CDC_DATA_MAX_PACKET_SIZE) {
+            assert_echo(0, 0);
+            transfer(UIS_TOKEN_IN | 2, 0);
+            usb_cdc_echo_poll();
+        }
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_NAK);
+    }
+}
+
+TEST_F(CdcTest, EchoBackpressureAndZlpOrdering) {
+    configure();
+    receive_data(64, 0);
+    usb_cdc_echo_poll();
+    receive_data(3, 0xA0); // IN送信中に次のOUTを1パケット保持できる。
+    usb_cdc_echo_poll();
+    assert_echo(64, 0);
+    EXPECT_EQ(usb_endpoint_rx_length(2), 3);
+    EXPECT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_NAK);
+    transfer(UIS_TOKEN_IN | bUIS_IS_NAK | 2, 0);
+    usb_cdc_echo_poll();
+    assert_echo(64, 0);
+
+    transfer(UIS_TOKEN_IN | 2, 0);
+    usb_cdc_echo_poll();
+    assert_echo(0, 0); // 次のデータより先に、64バイト転送をZLPで終端。
+    EXPECT_EQ(usb_endpoint_rx_length(2), 3);
+    usb_cdc_echo_poll();
+    assert_echo(0, 0);
+    transfer(UIS_TOKEN_IN | 2, 0);
+    usb_cdc_echo_poll();
+    assert_echo(3, 0xA0);
+    EXPECT_EQ(usb_endpoint_rx_length(2), USB_RX_EMPTY);
+    EXPECT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_ACK);
+}
+
+TEST_F(CdcTest, EchoIgnoresDuplicateOut) {
+    configure();
+    transfer(UIS_TOKEN_OUT | 2, 5); // TOG不一致の再送は受信扱いにしない。
+    usb_cdc_echo_poll();
+    EXPECT_EQ(usb_endpoint_rx_length(2), USB_RX_EMPTY);
+    EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_NAK);
+    receive_data(5, 0x10);
+    usb_cdc_echo_poll();
+    assert_echo(5, 0x10);
+}
+
+TEST_F(CdcTest, EchoPreservesIrqAndStopsWhileResetPending) {
+    configure();
+    receive_data(3, 0x20);
+    UIF_BUS_RST = 1;
+    for (uint8_t enabled : {0, 1}) {
+        IE_USB = enabled;
+        usb_cdc_echo_poll();
+        EXPECT_EQ(IE_USB, enabled);
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_NAK);
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_R_RES, UEP_R_RES_NAK);
+    }
+    UIF_BUS_RST = 0;
+    IE_USB = 0;
+    usb_cdc_echo_poll();
+    EXPECT_EQ(IE_USB, 0);
+    assert_echo(3, 0x20);
+    IE_USB = 1;
+    usb_cdc_echo_poll();
+    EXPECT_EQ(IE_USB, 1);
+}
+
+TEST_F(CdcTest, EchoDropsOldDataAndZlpOnReconfiguration) {
+    for (unsigned reset_kind = 0; reset_kind < 3; reset_kind++) {
+        SCOPED_TRACE(reset_kind);
+        configure();
+        receive_data(64, 0);
+        usb_cdc_echo_poll();
+        receive_data(7, 0x80);
+        if (reset_kind == 0) {
+            bus_reset();
+        } else {
+            set_configuration(reset_kind == 1 ? 0 : 1);
+        }
+        usb_cdc_echo_poll();
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_NAK);
+        if (reset_kind < 2) {
+            set_configuration(1);
+        }
+        usb_cdc_echo_poll();
+        EXPECT_EQ(UEP2_CTRL & MASK_UEP_T_RES, UEP_T_RES_NAK);
+        EXPECT_EQ(usb_endpoint_rx_length(2), USB_RX_EMPTY);
+        receive_data(1, 0x42);
+        usb_cdc_echo_poll();
+        assert_echo(1, 0x42);
+    }
+}
+
 TEST_F(CdcTest, ConfigurationAndDefaults) {
     usb_cdc_poll();
     EXPECT_EQ(UEP1_T_LEN, 0);

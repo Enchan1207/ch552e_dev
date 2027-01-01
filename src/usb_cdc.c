@@ -31,6 +31,7 @@ static volatile __idata uint8_t serial_events;
 static volatile __idata bool notification_pending;
 // close直後の再openでも、OFFの通知をONで上書きしない。
 static volatile __idata bool closed_state_pending;
+static volatile __idata bool echo_zlp_pending;
 
 void usb_configuration_changed(uint8_t configuration) {
     configured = configuration == CDC_CONFIGURATION_VALUE;
@@ -45,6 +46,7 @@ void usb_configuration_changed(uint8_t configuration) {
     closed_state_pending = false;
     serial_events = 0;
     notification_pending = configured;
+    echo_zlp_pending = false;
 }
 
 usb_control_response_t usb_control_setup(
@@ -145,6 +147,32 @@ void usb_cdc_set_serial_state(uint8_t state) {
             serial_signals = signals;
             serial_events |= state & USB_CDC_SERIAL_STATE_EVENT_MASK;
             notification_pending = true;
+        }
+    }
+    IE_USB = usb_irq_enabled;
+}
+
+void usb_cdc_echo_poll(void) {
+    uint8_t usb_irq_enabled = IE_USB;
+    IE_USB = 0;
+    if (configured && usb_endpoint_tx_ready(CDC_DATA_ENDPOINT)) {
+        // 64バイトちょうどでも、ホストの大きなIN要求を完了させる。
+        if (echo_zlp_pending) {
+            if (usb_endpoint_tx_commit(CDC_DATA_ENDPOINT, 0)) {
+                echo_zlp_pending = false;
+            }
+        } else {
+            uint8_t length = usb_endpoint_rx_length(CDC_DATA_ENDPOINT);
+            if (length != USB_RX_EMPTY) {
+                for (uint8_t i = 0; i < length; i++) {
+                    ep2_in_buffer[i] = ep2_out_buffer[i];
+                }
+                // 予約成功まではOUTを保持し、NAKで次の受信を待たせる。
+                if (usb_endpoint_tx_commit(CDC_DATA_ENDPOINT, length)) {
+                    echo_zlp_pending = length == CDC_DATA_MAX_PACKET_SIZE;
+                    usb_endpoint_rx_release(CDC_DATA_ENDPOINT);
+                }
+            }
         }
     }
     IE_USB = usb_irq_enabled;

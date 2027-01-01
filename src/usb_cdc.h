@@ -7,9 +7,16 @@
 #define CDC_CONTROL_INTERFACE 0
 #define CDC_DATA_INTERFACE 1
 #define CDC_NOTIFICATION_ENDPOINT 1
+#define CDC_DATA_ENDPOINT 2
 
 /** mainループから呼ぶ。保留中のSERIAL_STATEをEP1の空きに応じて送信する。 */
 void usb_cdc_poll(void);
+
+/**
+ * mainループから呼ぶ。EP2 OUTをEP2 INへエコーバックする。
+ * DTR/RTSには依存しない。USB割り込みの有効状態は保存・復元する。
+ */
+void usb_cdc_echo_poll(void);
 
 /** mainループから、確定済みのDTR/RTSを取得する。UARTへはまだ適用しない。 */
 uint8_t usb_cdc_get_control_line_state(void);
