@@ -10,7 +10,8 @@
 #define USB_SETUP_FIFO_SIZE 8
 #endif
 
-#define USB_SETUP_FIFO_ADDRESS 0x0140
+// UART RX/TXの128バイトキュー (0x100–0x1FF) より後へ配置する。
+#define USB_SETUP_FIFO_ADDRESS 0x0200
 
 #if (USB_SETUP_FIFO_SIZE & (USB_SETUP_FIFO_SIZE - 1)) != 0
 #error "USB_SETUP_FIFO_SIZE must be a power of 2"

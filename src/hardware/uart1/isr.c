@@ -14,6 +14,8 @@ ISR(INT_NO_UART1) {
         if (next_tail != uart1.rx_head) {
             rx_buffer[uart1.rx_tail] = data;
             uart1.rx_tail = next_tail;
+        } else {
+            uart1.rx_overrun = true;
         }
 
         U1RI = 0;

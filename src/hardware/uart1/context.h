@@ -13,7 +13,7 @@
 
 #ifndef UART1_TX_BUFFER_ADDRESS
 /** UART1送信バッファxRAMアドレス */
-#define UART1_TX_BUFFER_ADDRESS 0x0120
+#define UART1_TX_BUFFER_ADDRESS (UART1_RX_BUFFER_ADDRESS + UART1_RX_BUFSIZE)
 #endif
 
 /** UART1コンテキスト */
@@ -21,6 +21,7 @@ typedef struct {
     volatile uint8_t rx_head;
     volatile uint8_t rx_tail;
 
+    volatile bool rx_overrun;
     volatile bool tx_busy;
     volatile uint8_t tx_head;
     volatile uint8_t tx_tail;

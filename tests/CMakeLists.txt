@@ -39,7 +39,10 @@ add_executable(cdc_test
     ../src/hardware/usb/endpoint.c
     ${USB_CONTROL_SOURCES}
 )
-foreach(test_target ep0_test cdc_test)
+add_executable(uart1_test uart1_test.cpp
+    ../src/hardware/uart1/uart1.c ../src/hardware/uart1/isr.c)
+target_compile_definitions(uart1_test PRIVATE F_SYS=6000000UL)
+foreach(test_target ep0_test cdc_test uart1_test)
     target_include_directories(${test_target} PRIVATE support ../include ../src ../examples/usb_cdc_echo)
     set_target_properties(${test_target} PROPERTIES
         C_STANDARD 11 C_STANDARD_REQUIRED YES
