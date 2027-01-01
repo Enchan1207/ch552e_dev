@@ -12,7 +12,7 @@ import sys
 
 COMMON_FILES = {
     "CMakeLists.txt", "CMakePresets.json", "examples/CMakeLists.txt",
-    ".github/workflows/build.yml", "tools/ci_examples.py", "tests/test_ci_examples.py",
+    ".github/workflows/build.yml", ".github/scripts/ci_examples.py", "tests/test_ci_examples.py",
 }
 
 
@@ -74,7 +74,7 @@ def changed_files(root, event_name, event):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--event-name", default=os.environ.get("GITHUB_EVENT_NAME", "workflow_dispatch"))
     parser.add_argument("--event-path", type=Path, default=os.environ.get("GITHUB_EVENT_PATH"))
     args = parser.parse_args()

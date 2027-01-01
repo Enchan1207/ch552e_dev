@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
       - name: Select examples from changed files
         id: select
-        run: python3 tools/ci_examples.py
+        run: python3 .github/scripts/ci_examples.py
 
   examples:
     name: Build (${{ matrix.example }})
