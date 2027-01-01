@@ -165,8 +165,108 @@ TEST_F(CdcTest, ConfigurationAndDefaults) {
     EXPECT_EQ(UEP4_1_MOD, bUEP1_TX_EN);
     EXPECT_EQ(UEP2_3_MOD, (bUEP2_RX_EN | bUEP2_TX_EN));
     usb_cdc_poll();
-    assert_notification(3);
+    assert_notification(0);
     EXPECT_FALSE((UEP1_CTRL & bUEP_T_TOG));
+    notification_complete();
+    usb_cdc_poll();
+    EXPECT_EQ(UEP1_T_LEN, 0);
+}
+
+TEST_F(CdcTest, DtrLifecycleCommitsAfterStatus) {
+    configure();
+    usb_cdc_poll();
+    assert_notification(0);
+    notification_complete();
+    usb_cdc_poll();
+    for (unsigned cycle = 0; cycle < 2; cycle++) {
+        SCOPED_TRACE(cycle);
+        setup(0x21, 0x22, 3, 0, 0);
+        usb_cdc_poll();
+        EXPECT_EQ(UEP1_T_LEN, 0);
+        EXPECT_EQ(usb_cdc_get_control_line_state() & 1, 0);
+        in();
+        usb_cdc_poll();
+        assert_notification(3);
+        notification_complete();
+        usb_cdc_poll();
+        in(); // Status再取得では二重通知しない。
+        set_control_lines(3);
+        set_control_lines(1); // RTSだけの変更。
+        usb_cdc_poll();
+        EXPECT_EQ(UEP1_T_LEN, 0);
+        setup(0x21, 0x22, 2, 0, 0);
+        usb_cdc_poll();
+        EXPECT_EQ(UEP1_T_LEN, 0);
+        in();
+        usb_cdc_poll();
+        assert_notification(0); // RTSがONでもDTRがOFFならOFF。
+        notification_complete();
+        usb_cdc_poll();
+        set_control_lines(0);
+        usb_cdc_poll();
+        EXPECT_EQ(UEP1_T_LEN, 0);
+    }
+}
+
+TEST_F(CdcTest, DtrAbortedTransitionsDoNotNotify) {
+    configure();
+    usb_cdc_poll();
+    notification_complete();
+    usb_cdc_poll();
+    setup(0x21, 0x22, 3, 0, 0);
+    get_coding(default_coding);
+    usb_cdc_poll();
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
+    EXPECT_EQ(UEP1_T_LEN, 0);
+    set_control_lines(3);
+    usb_cdc_poll();
+    assert_notification(3);
+    notification_complete();
+    usb_cdc_poll();
+    setup(0x21, 0x22, 0, 0, 0);
+    get_coding(default_coding);
+    usb_cdc_poll();
+    EXPECT_EQ(usb_cdc_get_control_line_state(), 3);
+    EXPECT_EQ(UEP1_T_LEN, 0);
+}
+
+TEST_F(CdcTest, DtrRapidReopenPreservesOffBeforeOn) {
+    configure();
+    usb_cdc_poll();
+    assert_notification(0);
+    set_control_lines(3);
+    usb_cdc_poll();
+    assert_notification(0); // 送信中のDMAを書き換えない。
+    notification_complete();
+    usb_cdc_poll();
+    assert_notification(3);
+    set_control_lines(0);
+    set_control_lines(3); // poll前に再openしてもOFFを残す。
+    usb_cdc_poll();
+    assert_notification(3);
+    notification_complete();
+    usb_cdc_poll();
+    assert_notification(0);
+    notification_complete();
+    usb_cdc_poll();
+    assert_notification(3);
+    notification_complete();
+    usb_cdc_poll();
+    EXPECT_EQ(UEP1_T_LEN, 0);
+}
+
+TEST_F(CdcTest, DtrResetDropsPendingTransitions) {
+    configure();
+    usb_cdc_poll();
+    set_control_lines(3);
+    set_control_lines(0);
+    set_control_lines(3);
+    bus_reset();
+    usb_cdc_poll();
+    EXPECT_EQ(UEP1_T_LEN, 0);
+    set_configuration(1);
+    usb_cdc_poll();
+    assert_notification(0);
     notification_complete();
     usb_cdc_poll();
     EXPECT_EQ(UEP1_T_LEN, 0);
@@ -233,11 +333,14 @@ TEST_F(CdcTest, ControlLines) {
     EXPECT_EQ(usb_cdc_get_control_line_state(), 3);
 
     usb_cdc_poll();
-    assert_notification(3); // DTR/RTSをそのまま通知状態へコピーしない。
+    assert_notification(0); // ループ内のcloseを先に通知する。
+    notification_complete();
+    usb_cdc_poll();
+    assert_notification(3);
     notification_complete();
     set_control_lines(0);
     usb_cdc_poll();
-    EXPECT_EQ(UEP1_T_LEN, 0);
+    assert_notification(0);
 }
 
 TEST_F(CdcTest, BadRequests) {
@@ -269,15 +372,15 @@ TEST_F(CdcTest, BadRequests) {
 TEST_F(CdcTest, NotificationBackpressure) {
     configure();
     usb_cdc_poll();
-    assert_notification(3);
+    assert_notification(0);
     usb_cdc_set_serial_state(2);
     usb_cdc_set_serial_state(0x42); // DSR + overrunイベント。
     usb_cdc_set_serial_state(1); // 最新のレベルはDCDのみ。イベントは残す。
     usb_cdc_poll();
-    assert_notification(3); // 送信中のDMA内容は変更しない。
+    assert_notification(0); // 送信中のDMA内容は変更しない。
     transfer(UIS_TOKEN_IN | bUIS_IS_NAK | 1, 0);
     usb_cdc_poll();
-    assert_notification(3);
+    assert_notification(0);
     notification_complete();
     usb_cdc_poll();
     assert_notification(0x41);
@@ -329,7 +432,7 @@ TEST_F(CdcTest, IrqStateAndResetPending) {
     EXPECT_EQ(UEP1_T_LEN, 0);
     set_configuration(1);
     usb_cdc_poll();
-    assert_notification(3); // 旧セッションの状態・イベントは持ち越さない。
+    assert_notification(0); // 旧セッションの状態・イベントは持ち越さない。
 }
 
 TEST_F(CdcTest, ReconfigurationAndReset) {
@@ -363,7 +466,7 @@ TEST_F(CdcTest, ReconfigurationAndReset) {
         get_coding(default_coding);
         EXPECT_EQ(usb_cdc_get_control_line_state(), 0);
         usb_cdc_poll();
-        assert_notification(3);
+        assert_notification(0);
         EXPECT_FALSE((UEP1_CTRL & bUEP_T_TOG));
     }
 
