@@ -1,9 +1,10 @@
 cmake_minimum_required(VERSION 3.12)
 
-add_library(usb)
-target_include_directories(usb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../../include)
+add_library(ch552e_usb STATIC)
+add_library(ch552e::usb ALIAS ch552e_usb)
+target_link_libraries(ch552e_usb PUBLIC ch552e::core)
 
-target_sources(usb PRIVATE
+target_sources(ch552e_usb PRIVATE
     usb.c
     isr.c
     device.c

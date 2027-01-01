@@ -14,7 +14,15 @@ if(CMAKE_C_COMPILER_ID STREQUAL "SDCC")
     set(CMAKE_C_DEPENDS_USE_COMPILER TRUE)
 endif()
 
-set(F_SYS 6000000UL CACHE STRING "CH552 system clock frequency")
+set(CH552E_F_SYS 6000000UL CACHE STRING "CH552 system clock frequency")
+
+set(CH552E_STANDALONE OFF)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(CH552E_STANDALONE ON)
+endif()
+option(CH552E_BUILD_EXAMPLES "Build CH552E examples" ${CH552E_STANDALONE})
 
 add_subdirectory(src)
-add_subdirectory(examples)
+if(CH552E_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
