@@ -6,6 +6,7 @@
 #include "hardware/uart1.h"
 #include "hardware/usb/usb.h"
 #include "usb_cdc.h"
+#include "setup_fifo.h"
 
 int main(void) {
     irq_disable();

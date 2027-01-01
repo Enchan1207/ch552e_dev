@@ -7,7 +7,6 @@
 #include "descriptor.h"
 #include "endpoint.h"
 #include "hooks.h"
-#include "usb_setup_fifo.h"
 
 ISR(INT_NO_USB);
 

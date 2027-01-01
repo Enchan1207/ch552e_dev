@@ -19,15 +19,34 @@ CH552Eの色々なペリフェラルで遊ぶ
 cmake --preset target
 ```
 
-ビルド
+エコー例をビルド
 
 ```sh
-cmake --build --preset target 
+cmake --build --preset target --target usb_cdc_echo
 ```
+
+生成物は`build/target/examples/usb_cdc_echo/usb_cdc_echo.ihx`です。
+DFUモードでの書き込みは次のように行います。
+
+```sh
+wchisp flash build/target/examples/usb_cdc_echo/usb_cdc_echo.ihx
+```
+
+## ディレクトリ構成
+
+`src/`は`usb`・`uart1`・`ch552e`の共通ライブラリ、`include/`はその公開ヘッダです。
+`examples/`以下の各ディレクトリに、独立した実行ターゲットと`CMakeLists.txt`を置きます。
+各例がmain、USBディスクリプタ、EP構成、CDC処理、診断処理とそれらのRAM配置を持ちます。
+共通ライブラリは実装例のヘッダやソースに依存しません。
+
+現在の実装例は`examples/usb_cdc_echo/`です。USBエコーと、SETUP要求のUART1ログを提供します。
+SETUP FIFOはこの例のローカル実装であり、SDKの公開機能には含めません。
+別の例を追加する際は、そのディレクトリのCMakeで実行ターゲットを定義し、
+必要な共通ライブラリをリンクして`examples/CMakeLists.txt`から追加します。
 
 ## USB構成
 
-CDC ACM 1ポート分のディスクリプタを定義しています。
+`usb_cdc_echo`ではCDC ACM 1ポート分のディスクリプタを定義しています。
 Configuration全体は75バイトで、IADにより制御用Interface 0とデータ用Interface 1を関連付けます。
 
 | Endpoint | 用途 | 最大パケット長 |

@@ -19,7 +19,7 @@ include(GoogleTest)
 
 set(USB_CONTROL_SOURCES
     ../src/ch552e/memory.c
-    ../src/usb_descriptors.c
+    ../examples/usb_cdc_echo/usb_descriptors.c
     ../src/hardware/usb/device.c
     ../src/hardware/usb/isr.c
     ../src/hardware/usb/ep0/ep0.c
@@ -33,13 +33,14 @@ set(USB_CONTROL_SOURCES
 add_executable(ep0_test ep0_test.cpp ${USB_CONTROL_SOURCES})
 add_executable(cdc_test
     cdc_test.cpp
-    ../src/usb_cdc.c
-    ../src/usb_endpoints.c
+    ../examples/usb_cdc_echo/usb_cdc.c
+    ../examples/usb_cdc_echo/usb_endpoints.c
+    ../examples/usb_cdc_echo/setup_fifo.c
     ../src/hardware/usb/endpoint.c
     ${USB_CONTROL_SOURCES}
 )
 foreach(test_target ep0_test cdc_test)
-    target_include_directories(${test_target} PRIVATE support ../include ../src)
+    target_include_directories(${test_target} PRIVATE support ../include ../src ../examples/usb_cdc_echo)
     set_target_properties(${test_target} PROPERTIES
         C_STANDARD 11 C_STANDARD_REQUIRED YES
         CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES

@@ -5,9 +5,11 @@ UART1は引き続きログ出力に使う。USB–UART中継は後続の対応�
 
 ## 構成と要求
 
-`src/usb_cdc.c`がアプリ側の制御要求フックと状態を実装する。
-Configuration値・Interface番号・通知EP番号は`src/usb_cdc.h`で共有する。
+`examples/usb_cdc_echo/usb_cdc.c`がアプリ側の制御要求フックと状態を実装する。
+Configuration値・Interface番号・通知EP番号は`examples/usb_cdc_echo/usb_cdc.h`で共有する。
 USB共通層はCDC固有の要求番号・状態を扱わない。
+SETUPログは同じ実装例内の`setup_fifo.c`と`setup_fifo.h`が担当する。
+USB共通層の`usb_setup_observed()`から記録し、mainでUART1へ出力する。
 
 Configuration 1が確定している間だけ、制御Interface 0宛ての次の要求を受理する。
 

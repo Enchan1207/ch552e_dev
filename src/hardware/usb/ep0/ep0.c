@@ -4,7 +4,6 @@
 #include <hardware/usb/hooks.h>
 
 #include "internal.h"
-#include "usb_setup_fifo.h"
 
 __idata usb_ep0_ctx_t usb_ep0_ctx = {
     .state = USB_STATE_INIT,
@@ -67,7 +66,7 @@ void usb_ep0_handle_packet(uint8_t status) {
             usb_setup_packet_t __idata packet;
             copy_setup_packet(&packet, ep0_buffer);
 
-            usb_setup_fifo_push_isr(&packet);
+            usb_setup_observed(&packet);
 
             bool result = usb_ep0_handle_setup(&packet);
 
