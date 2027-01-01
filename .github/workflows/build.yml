@@ -10,10 +10,32 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  detect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      examples: ${{ steps.select.outputs.examples }}
+      has_examples: ${{ steps.select.outputs.has_examples }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Select examples from changed files
+        id: select
+        run: python3 tools/ci_examples.py
+
+  examples:
+    name: Build (${{ matrix.example }})
+    needs: detect
+    if: needs.detect.outputs.has_examples == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        example: ${{ fromJSON(needs.detect.outputs.examples) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
+      EXAMPLE: ${{ matrix.example }}
       SDCC_VERSION: 4.6.0
       SDCC_SHA256: f6b929c62ed3082a26087885e0f1f9bf41878602ef1f57e40b11b4a01bf4f366
       SDCC_URL: https://downloads.sourceforge.net/project/sdcc/sdcc-linux-amd64/4.6.0/sdcc-4.6.0-amd64-unknown-linux2.5.tar.bz2
@@ -54,19 +76,50 @@ jobs:
         run: cmake --preset target
 
       - name: Build
-        run: cmake --build --preset target
-
-      - name: Test USB on host
-        run: |
-          cmake -S tests -B build/host-tests -G Ninja
-          cmake --build build/host-tests
-          ctest --test-dir build/host-tests --output-on-failure
+        run: cmake --build --preset target --target "$EXAMPLE"
 
       - name: Report memory usage
         shell: bash
         run: |
           {
-            printf '## Memory usage\n\n```text\n'
-            cat build/target/src/ch552e_dev.mem
+            printf '## Memory usage: %s\n\n```text\n' "$EXAMPLE"
+            cat "build/target/examples/$EXAMPLE/$EXAMPLE.mem"
             printf '\n```\n'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test example selection
+        run: python3 -m unittest discover -s tests -p 'test_ci_examples.py' -v
+      - name: Test USB and UART on host
+        run: |
+          cmake -S tests -B build/host-tests -G Ninja
+          cmake --build build/host-tests
+          ctest --test-dir build/host-tests --output-on-failure
+
+  # 対象exampleが0件でも、必須チェックの名前と成否を一定にする。
+  build:
+    needs: [detect, examples, host-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DETECT_RESULT: ${{ needs.detect.result }}
+      EXAMPLES_RESULT: ${{ needs.examples.result }}
+      HOST_RESULT: ${{ needs.host-tests.result }}
+      HAS_EXAMPLES: ${{ needs.detect.outputs.has_examples }}
+    steps:
+      - name: Check results
+        shell: bash
+        run: |
+          test "$DETECT_RESULT" = success
+          test "$HOST_RESULT" = success
+          if [ "$HAS_EXAMPLES" = true ]; then
+            test "$EXAMPLES_RESULT" = success
+          else
+            test "$HAS_EXAMPLES" = false
+            test "$EXAMPLES_RESULT" = skipped
+          fi

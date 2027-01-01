@@ -117,6 +117,22 @@ ctest --test-dir build/host-tests --output-on-failure
 
 実機のUSBタイミングやホストOSとの接続は、このテストの検証対象に含みません。
 
+## CI
+
+PRではbaseとheadの共通祖先からの差分、mainへのpushではbeforeからafterの差分で、
+実機向けにビルドするexampleを選びます。
+
+- `src/`・`include/`・`cmake/`・共通CMake・CI判定処理の変更：全example
+- `examples/<名前>/`内だけの変更：該当example
+- READMEや`docs/`、ホストテストだけの変更：実機向けビルドを省略
+- 手動実行、比較元コミットを取得できない場合：全example
+
+`examples/*/CMakeLists.txt`から一覧を取得し、ディレクトリ名と同名のCMakeターゲットをビルドします。
+新しい例もこの命名規則に従えば、workflowへの個別登録は不要です。
+各matrixジョブが`build/target/examples/<名前>/<名前>.mem`をSummaryへ出力します。
+固定アドレスのxRAMが`.mem`に集計されない既知の制約はそのままです。
+ホストテストとCI判定のテストは、対象exampleの有無にかかわらず別ジョブで1回実行します。
+
 ## License
 
 This repository is published under [MIT License](./LICENSE).
