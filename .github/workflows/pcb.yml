@@ -1,0 +1,56 @@
+name: PCB checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pcb/**'
+      - '.github/workflows/pcb.yml'
+  pull_request:
+    paths:
+      - 'pcb/**'
+      - '.github/workflows/pcb.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: kicad/kicad:9.0.4
+      options: --user 0
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [ERC, DRC]
+    env:
+      CHECK: ${{ matrix.check }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check KiCad version
+        run: kicad-cli version
+
+      - name: Run rules check
+        run: |
+          mkdir -p build/pcb
+          if [ "$CHECK" = ERC ]; then
+            kicad-cli sch erc \
+              --severity-error --severity-warning --exit-code-violations \
+              --output build/pcb/erc.rpt \
+              pcb/devboard.kicad_sch
+          else
+            kicad-cli pcb drc \
+              --severity-error --severity-warning --exit-code-violations \
+              --schematic-parity \
+              --output build/pcb/drc.rpt \
+              pcb/devboard.kicad_pcb
+          fi
+
