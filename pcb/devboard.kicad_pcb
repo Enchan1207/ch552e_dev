@@ -1145,14 +1145,14 @@
 		(descr "USB 2.0 Type C Receptacle, GCT, 16P, top mounted, horizontal, 5A: https://gct.co/files/drawings/usb4105.pdf")
 		(tags "USB C Type-C Receptacle SMD USB 2.0 16P 16C USB4105-15-A USB4105-15-A-060 USB4105-15-A-120 USB4105-GF-A USB4105-GF-A-060 USB4105-GF-A-120")
 		(property "Reference" "J1"
-			(at 0 -5.5 180)
+			(at 0 -5.391 0)
 			(unlocked yes)
 			(layer "F.SilkS")
 			(uuid "8ebccbc1-9a19-4204-9c0a-e51421840a0c")
 			(effects
 				(font
-					(size 1 1)
-					(thickness 0.15)
+					(size 0.8 0.8)
+					(thickness 0.1)
 				)
 			)
 		)
@@ -3270,7 +3270,7 @@
 		(uuid "178dfa13-090a-4b3e-8324-9175c064e709")
 	)
 	(gr_text "RST"
-		(at 115.824 63.5 0)
+		(at 115.697 60.96 0)
 		(layer "F.SilkS")
 		(uuid "16f2fdb2-92a0-4df2-b3c1-210a8c370efb")
 		(effects
@@ -3365,7 +3365,7 @@
 		)
 	)
 	(gr_text "DFU"
-		(at 105.156 63.5 0)
+		(at 105.41 60.96 0)
 		(layer "F.SilkS" knockout)
 		(uuid "b5cf4f62-19f3-48f0-aa97-88a1a9ab8e3a")
 		(effects
