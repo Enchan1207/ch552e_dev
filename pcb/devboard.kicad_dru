@@ -1,0 +1,8 @@
+(version 1)
+
+# MSOP-10 has 0.15 mm spacing between adjacent pads.
+# Apply only between U1 pads; tracks, vias and other footprints retain
+# the Default netclass clearance of 0.20 mm.
+(rule "U1 pad-to-pad clearance"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.memberOfFootprint('U1') && B.memberOfFootprint('U1')")
+    (constraint clearance (min 0.15mm)))
