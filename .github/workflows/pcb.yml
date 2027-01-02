@@ -38,9 +38,17 @@ jobs:
       - name: Check KiCad version
         run: kicad-cli version
 
+      - name: Initialize KiCad library tables
+        run: |
+          config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/kicad/9.0"
+          mkdir -p "$config_dir"
+          cp /usr/share/kicad/template/sym-lib-table "$config_dir/sym-lib-table"
+          cp /usr/share/kicad/template/fp-lib-table "$config_dir/fp-lib-table"
+
       - name: Run rules check
         run: |
           mkdir -p build/pcb
+          trap 'for report in build/pcb/*.rpt; do if [ -f "$report" ]; then cat "$report"; fi; done' EXIT
           if [ "$CHECK" = ERC ]; then
             kicad-cli sch erc \
               --severity-error --severity-warning --exit-code-violations \
