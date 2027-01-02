@@ -2571,7 +2571,7 @@
 		)
 		(uuid "98a7f0aa-c3db-4ee7-9020-ddbad43aaec6")
 	)
-	(label "P1.4"
+	(label "P1.5"
 		(at 210.82 93.98 0)
 		(effects
 			(font
@@ -2611,7 +2611,7 @@
 		)
 		(uuid "baf87dd7-a92d-48e0-ab80-e996a727a78d")
 	)
-	(label "P1.7"
+	(label "P1.6"
 		(at 217.17 91.44 0)
 		(effects
 			(font
@@ -2621,7 +2621,7 @@
 		)
 		(uuid "c4c32462-9978-482b-8e2c-62e8cfd2d5d5")
 	)
-	(label "P1.5"
+	(label "P1.4"
 		(at 210.82 91.44 0)
 		(effects
 			(font
@@ -2641,7 +2641,7 @@
 		)
 		(uuid "ca34b3c8-3bc0-4522-b12b-4614825784bf")
 	)
-	(label "P1.6"
+	(label "P1.7"
 		(at 217.17 93.98 0)
 		(effects
 			(font
@@ -3303,7 +3303,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "5.1k"
+		(property "Value" "10k"
 			(at 81.28 60.9599 0)
 			(effects
 				(font
