@@ -2541,6 +2541,16 @@
 		)
 		(uuid "31f56c1b-b7a6-4c04-989f-38efde734046")
 	)
+	(label "RST"
+		(at 129.54 96.52 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "45cda72e-96a5-45f4-b1c2-ef2523b64a47")
+	)
 	(label "D-"
 		(at 73.66 85.09 0)
 		(effects
@@ -2561,7 +2571,7 @@
 		)
 		(uuid "98a7f0aa-c3db-4ee7-9020-ddbad43aaec6")
 	)
-	(label "P1.5"
+	(label "P1.4"
 		(at 210.82 93.98 0)
 		(effects
 			(font
@@ -2570,6 +2580,16 @@
 			(justify left bottom)
 		)
 		(uuid "a249f577-699d-455b-a608-b2add2114650")
+	)
+	(label "V33"
+		(at 158.75 73.66 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a5726885-79bd-455c-bd44-40660e8780ad")
 	)
 	(label "D+"
 		(at 175.26 88.9 0)
@@ -2601,7 +2621,7 @@
 		)
 		(uuid "c4c32462-9978-482b-8e2c-62e8cfd2d5d5")
 	)
-	(label "P1.4"
+	(label "P1.5"
 		(at 210.82 91.44 0)
 		(effects
 			(font
