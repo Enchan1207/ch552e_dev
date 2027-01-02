@@ -386,7 +386,7 @@
 			(uuid "6d05a672-f79c-4139-9e62-8ac1598067f5")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -585,7 +585,7 @@
 			(uuid "236ed3df-10fa-45cb-8f1f-d0a4ff371c69")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -947,6 +947,7 @@
 		(property "Reference" "C2"
 			(at 2.6045 0 0)
 			(layer "F.SilkS")
+			(hide yes)
 			(uuid "db9c2857-e18e-4918-bec4-64df7160bd48")
 			(effects
 				(font
@@ -1149,7 +1150,7 @@
 			(uuid "ccddf614-9f4b-465d-88cd-1ee147b4872f")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -1794,6 +1795,7 @@
 		(property "Reference" "C1"
 			(at 2.6045 0 0)
 			(layer "F.SilkS")
+			(hide yes)
 			(uuid "5c1e8d8e-4070-4dff-9b39-042c279366cb")
 			(effects
 				(font
@@ -1996,7 +1998,7 @@
 			(uuid "e1af24a1-78c6-424e-bbe0-ca0ac2377073")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -2195,7 +2197,7 @@
 			(uuid "19602fc4-551e-4833-83b4-44a3722619d6")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -2394,7 +2396,7 @@
 			(uuid "d16bf877-e58e-49ec-a8ca-0d7a61e71593")
 			(effects
 				(font
-					(size 0.6 0.6)
+					(size 0.8 0.8)
 					(thickness 0.1)
 				)
 			)
@@ -3314,17 +3316,6 @@
 			(justify left)
 		)
 	)
-	(gr_text "CH552E dev board v1.0"
-		(at 110.49 75.438 0)
-		(layer "F.SilkS")
-		(uuid "3ded3ff9-96d9-4d92-8b3d-97f249c635db")
-		(effects
-			(font
-				(size 0.6 0.6)
-				(thickness 0.1)
-			)
-		)
-	)
 	(gr_text "Vcc"
 		(at 103.378 66.294 0)
 		(layer "F.SilkS")
@@ -3394,6 +3385,18 @@
 				(thickness 0.15)
 			)
 			(justify right)
+		)
+	)
+	(gr_text "CH552E dev board v1.0"
+		(at 117.348 74.803 270)
+		(layer "B.SilkS")
+		(uuid "0531aa52-cfec-4232-bcd2-0273d92425cb")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+			(justify left top mirror)
 		)
 	)
 	(gr_text "Enchan1207/ch552e_dev"
