@@ -47,3 +47,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal_Clearance025
+
+- 対象部品: GCT USB4105-GF-A
+- 元フットプリント: `Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal`（KiCad 9標準ライブラリ）
+- 作者: KiCad library team / KiCad community
+- 出典: <https://gitlab.com/kicad/libraries/kicad-footprints>
+- ライセンス: [CC-BY-SA-4.0（KiCadライブラリの例外付き）](https://www.kicad.org/libraries/license/)。このコピーにも同じ条件を適用します。
+- 変更: 位置決め穴との0.25 mmの銅箔クリアランスを確保するため、GNDパッドA1/A12/B1/B12の穴側を0.10 mm短縮。長さ1.15→1.05 mm、中心Y -3.68→-3.73 mm。幅・反対側の端・穴位置は維持しています。
+- 現在のJ1は標準シンボル `Connector:USB_C_Receptacle_USB2.0_16P` と、このプロジェクト用フットプリントを使用します。上記Neltron用ライブラリは旧設計用です。
